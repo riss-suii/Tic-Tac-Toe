@@ -18,9 +18,9 @@
   --pipe-width: clamp(24px, 7vw, 72px);
   --brick-frame-pad: clamp(8px, 2.5vw, 14px);
   --brick-frame-border: clamp(2 * (var(--brick-frame-pad) + 6px));
-  --tile-gap: clamp(5px, 1.5vw, 10px);
+  --block-gap: clamp(5px, 1.5vw, 10px);
 }
-@supports (heaight: 100svh) {
+@supports (height: 100svh) {
     :root {
         --viewport-height: 1svh;
     }
