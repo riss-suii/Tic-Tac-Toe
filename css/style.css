@@ -207,7 +207,7 @@ svg.px {
 
 .prop {
   position: absolute;
-  bottom: var(--ground-height);
+  bottom: calc(var(--ground-height) - 4px);
   z-index: 3;
   display: block;
 }
