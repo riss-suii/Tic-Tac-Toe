@@ -140,14 +140,14 @@
   --grid: max(
     96px,
     min(
-      calc(100cqw - 2 * var(--pipe-w) - var(--frame-extra) - 14px),
-      calc(100cqh - var(--frame-extra) - 16px),
+      calc(100cqw - 2 * var(--pipe-width) - var(--brick-frame-border) - 14px),
+      calc(100cqh - var(--brick-frame-border) - 16px),
       620px
     )
   );
 }
 .pipe {
-  width: var(--pipe-w);
+  width: var(--pipe-width);
   position: relative;
   margin-bottom: -14px;
   z-index: 2;
@@ -177,7 +177,7 @@
 .frame {
   position: relative;
   z-index: 1;
-  padding: var(--frame-pad);
+  padding: var(--brick-frame-pad);
   background:
     repeating-linear-gradient(
       90deg,
@@ -195,9 +195,9 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   grid-template-rows: repeat(3, minmax(0, 1fr));
-  gap: var(--gap);
+  gap: var(--block-gap);
   background: var(--black);
-  padding: var(--gap);
+  padding: var(--block-gap);
   border: 4px solid var(--black);
 }
 .cell {
@@ -494,7 +494,7 @@
 .toast {
   position: fixed;
   left: 50%;
-  bottom: calc(var(--ground) + 14px);
+  bottom: calc(var(--ground-height) + 14px);
   z-index: 40;
   transform: translate(-50%, 20px);
   opacity: 0;
