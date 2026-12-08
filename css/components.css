@@ -1,3 +1,79 @@
+/* Super Mario Tic-Tac-Toe: component styles */
+
+/* ---------- Scoreboard ---------- */
+.scoreboard {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(6px, 2vw, 10px);
+}
+.panel {
+  background: var(--cream);
+  color: var(--black);
+  border: 4px solid var(--black);
+  min-width: 0;
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 10px 6px;
+  text-align: center;
+  font-size: 0.65rem;
+  line-height: 1.6;
+  position: relative;
+  transition: transform 0.15s;
+  overflow-wrap: anywhere;
+}
+.panel b {
+  display: block;
+  font-size: 1rem;
+  margin-top: 4px;
+}
+.panel .icon {
+  display: block;
+}
+.panel .icon svg {
+  width: 32px;
+  height: 32px;
+  display: block;
+  margin: 0 auto 4px;
+}
+.panel .icon img {
+  height: 32px;
+  width: auto;
+  max-width: 100%;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto 4px;
+}
+.panel .icon.coin-icon img {
+  height: 28px;
+}
+.panel.active {
+  transform: translateY(-4px);
+  outline: 4px solid var(--gold);
+}
+
+/* ---------- StatusBar ---------- */
+.status {
+  width: 100%;
+  background: var(--black);
+  border: 4px solid var(--white);
+  padding: 12px;
+  text-align: center;
+  font-size: 0.75rem;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+.status .coin-ico {
+  flex: none;
+  display: flex;
+}
+.status .coin-ico img {
+  height: 24px;
+  width: auto;
+}
+
 /* ---------- Controls ---------- */
 .controls {
   display: flex;
@@ -44,6 +120,404 @@
   box-shadow: 0 2px 0 var(--black);
   transform: translateY(4px);
   background: var(--amber);
+}
+
+/* ---------- Game Board ---------- */
+/* The stage takes whatever height is left; the board is the biggest square that fits inside it */
+.stage {
+  position: relative;
+  container-type: size;
+  flex: 1 1 0;
+  min-height: 100px;
+  width: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  place-content: center;
+  align-items: end;
+}
+.stage > * {
+  --grid: max(
+    96px,
+    min(
+      calc(100cqw - 2 * var(--pipe-w) - var(--frame-extra) - 14px),
+      calc(100cqh - var(--frame-extra) - 16px),
+      620px
+    )
+  );
+}
+.pipe {
+  width: var(--pipe-w);
+  position: relative;
+  margin-bottom: -14px;
+  z-index: 2;
+}
+.pipe .lip {
+  height: clamp(18px, calc(var(--grid) * 0.1), 30px);
+  background: linear-gradient(
+    90deg,
+    var(--lime) 0 18%,
+    var(--pipe) 18% 80%,
+    #006800 80%
+  );
+  border: 4px solid var(--black);
+  margin: 0 -6px;
+}
+.pipe .body {
+  height: calc(var(--grid) * 0.5);
+  background: linear-gradient(
+    90deg,
+    var(--lime) 0 14%,
+    var(--pipe) 14% 78%,
+    #006800 78%
+  );
+  border: 4px solid var(--black);
+  border-top: 0;
+}
+.frame {
+  position: relative;
+  z-index: 1;
+  padding: var(--frame-pad);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 30px,
+      var(--black) 30px 33px
+    ),
+    repeating-linear-gradient(0deg, transparent 0 15px, var(--black) 15px 18px),
+    var(--brick);
+  border: 6px solid var(--black);
+  box-shadow: 8px 8px 0 var(--black);
+}
+.gameboard {
+  width: var(--grid);
+  height: var(--grid);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+  background: var(--black);
+  padding: var(--gap);
+  border: 4px solid var(--black);
+}
+.cell {
+  position: relative;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  min-width: 0;
+  min-height: 0;
+  font-family: var(--font);
+  outline: none;
+}
+.cell .blk {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transition: transform 0.12s;
+}
+.cell .blk img,
+.cell .blk svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cell .tok {
+  position: absolute;
+  inset: 12%;
+  display: none;
+  animation: rise 0.35s ease-out;
+}
+.cell .tok svg,
+.cell .tok img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.cell.used .tok {
+  display: block;
+}
+.cell:not(.used):not(:disabled):hover .blk {
+  transform: translateY(-4px);
+}
+.cell:focus-visible .blk {
+  outline: 4px solid var(--white);
+  outline-offset: 2px;
+}
+.cell.bump .blk {
+  animation: bump 0.28s ease-out;
+}
+.cell.win .blk {
+  animation: flash 0.5s steps(2) infinite;
+}
+.cell.win .tok {
+  animation: hop 0.6s ease-in-out infinite;
+}
+.cell:disabled {
+  cursor: default;
+}
+.coin {
+  --coin-w: clamp(20px, calc(var(--grid) * 0.085), 32px);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--coin-w);
+  height: calc(var(--coin-w) * 1.143);
+  margin-left: calc(var(--coin-w) / -2);
+  z-index: 5;
+  pointer-events: none;
+  animation: coinpop 0.75s ease-out forwards;
+}
+.coin img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: spin 0.28s linear infinite;
+}
+@keyframes bump {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-14px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes coinpop {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(-52px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+@keyframes spin {
+  0% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.12);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes rise {
+  from {
+    transform: scale(0.2) translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes flash {
+  50% {
+    filter: brightness(1.6) saturate(1.4);
+  }
+}
+@keyframes hop {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+/* ---------- Modal ---------- */
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.6);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+.modal.show {
+  display: flex;
+}
+.card {
+  background: var(--cream);
+  color: var(--black);
+  border: 6px solid var(--black);
+  box-shadow: 8px 8px 0 var(--black);
+  padding: 22px 18px;
+  text-align: center;
+  max-width: 380px;
+  width: 100%;
+  animation: rise 0.3s ease-out;
+  max-height: calc(100 * var(--vh) - 24px);
+  overflow-y: auto;
+}
+.card h2 {
+  font-size: 1.05rem;
+  color: var(--red);
+  text-shadow: 0.12em 0.12em 0 var(--black);
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+.card .big {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 12px;
+}
+.card .big svg,
+.card .big img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.card p {
+  font-size: 0.7rem;
+  line-height: 1.7;
+  margin-bottom: 16px;
+}
+
+/* ---------- Online additions ---------- */
+
+/* Room bar (components/roomInfo.js) */
+.room {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+.room-item {
+  background: var(--black);
+  color: var(--white);
+  border: 3px solid var(--white);
+  padding: 6px 8px;
+  font-size: 0.6rem;
+  line-height: 1.4;
+}
+.room-key {
+  color: var(--gold);
+  letter-spacing: 1px;
+}
+
+/* Scoreboard extras */
+.panel small {
+  display: block;
+  font-size: 0.55rem;
+  margin-top: 4px;
+  opacity: 0.75;
+}
+.tag {
+  position: absolute;
+  top: -10px;
+  left: 6px;
+  background: var(--red);
+  color: var(--white);
+  border: 3px solid var(--black);
+  padding: 2px 6px;
+  font-size: 0.55rem;
+  line-height: 1.4;
+}
+.tag:empty {
+  display: none;
+}
+#panel-luigi .tag {
+  background: var(--pipe);
+}
+
+/* Board states */
+.stage.locked .cell {
+  cursor: not-allowed;
+}
+.stage.locked .cell:hover .blk {
+  transform: none;
+}
+.cell.nope .blk {
+  animation: shake 0.35s linear;
+}
+.nope {
+  animation: shake 0.35s linear;
+}
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}
+
+/* Popup extras */
+.card h2.good {
+  color: var(--pipe);
+}
+.card h2.bad {
+  color: var(--red);
+}
+.card .code {
+  font-size: 1.3rem;
+  letter-spacing: 3px;
+  background: var(--black);
+  color: var(--gold);
+  border: 4px solid var(--amber);
+  padding: 12px 8px;
+  margin: 0 0 16px;
+  word-break: break-all;
+  user-select: all;
+}
+.card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+}
+
+/* Toast */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(var(--ground) + 14px);
+  z-index: 40;
+  transform: translate(-50%, 20px);
+  opacity: 0;
+  pointer-events: none;
+  max-width: min(92vw, 460px);
+  background: var(--cream);
+  color: var(--black);
+  border: 4px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 10px 14px;
+  font-size: 0.65rem;
+  line-height: 1.6;
+  text-align: center;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.toast.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.toast.error {
+  border-color: var(--red);
 }
 
 /* Lobby */
