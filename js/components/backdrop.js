@@ -1,6 +1,3 @@
-
-import { Assets } from "../utils/assets.js";
-
 class Backdrop {
   constructor() {
     this.initializeElements();
@@ -99,5 +96,3 @@ class Backdrop {
     }
   }
 }
-
-export { Backdrop };

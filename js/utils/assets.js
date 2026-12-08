@@ -32,5 +32,3 @@ const Assets = {
     return image;
   },
 }
-
-export { Assets };

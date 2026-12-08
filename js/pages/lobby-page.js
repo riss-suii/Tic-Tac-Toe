@@ -1,5 +1,3 @@
-import { Title } from "../components/title.js";
-
 class LobbyPage {
   constructor() {
     this.initializeElements();
@@ -75,7 +73,7 @@ class LobbyPage {
     this.autoButton.classList.add("btn", "gold");
     this.autoButton.textContent = "AUTO";
     this.autoButton.title = "Generate a key";
-    this.autoButton.addEventListener("click", () => this.setKey(Helpers.generatorKey()));
+    this.autoButton.addEventListener("click", () => this.setKey(Helpers.generateKey()));
 
     this.hint.classList.add("hint");
     this.hint.textContent = "CREATE A GAME AND SHARE ITS KEY, OR TYPE THE KEY TO JOIN. USE A SECOND TAB OR WINDOW OF THIS BROWSER FOR PLAYER 2.";
@@ -173,5 +171,3 @@ class LobbyPage {
     }
   }
 }
-
-export{ LobbyPage };
