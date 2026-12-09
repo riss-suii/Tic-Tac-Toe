@@ -192,6 +192,9 @@ class GameSession {
     this.phase = "playing";
     this.checkResult();
     this.publish();
+
+    const botFirst = this.vsBot && this.phase === "playing" && Helpers.nextTurn(this.board, this.first) === "O";
+    if (botFirst) this.botTurn();
   }
 
   checkResult() {
@@ -233,7 +236,7 @@ class GameSession {
 
     const { x, y } = Helpers.toXY(index);
     this.locked = true;
-    this.board[index] = this.myTile; // show it right away
+    this.board[index] = this.myTile; 
     this.publish();
 
     try {
@@ -251,34 +254,14 @@ class GameSession {
   }
 
   botTurn() {
+    const round = this.round;
     clearTimeout(this.botTimer);
     this.botTimer = setTimeout(() => {
-      if (!this.vsBot || this.phase !== "playing") return;
-      const index = this.bestMove("O");
-      if (index === -1) return;
-      this.board[index] = "O";
+      if (!this.vsBot || this.phase !== "playing" || round !== this.round) return;
+      this.board[this.cpu.pickMove(this.board)] = "O";
       this.checkResult();
       this.publish();
-    }, 600);
-  }
-
-  bestMove(tile) {
-    const other = tile === "X" ? "O" : "X";
-    const empty = this.board.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
-    if (!empty.length) return -1;
-
-    const finds = (who) =>
-      empty.find((i) => {
-        const copy = [...this.board];
-        copy[i] = who;
-        return Helpers.checkWin(copy);
-      });
-
-    const win = finds(tile);
-    if (win !== undefined) return win;
-    const block = finds(other);
-    if (block !== undefined) return block;
-    for (const i of [4, 0, 2, 6, 8, 1, 3, 5, 7]) if (empty.includes(i)) return i;
+    }, CONFIG.BOT_DELAY_MS);
   }
 
   async playAgain() {
