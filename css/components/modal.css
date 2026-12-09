@@ -1,0 +1,145 @@
+.modal {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(0, 0, 0, 0.6);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal.show {
+  display: flex;
+}
+
+.modal.howto-modal {
+  z-index: 30;
+}
+
+.card.howto {
+  max-width: 500px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  text-align: left;
+  max-height: calc(100 * var(--vh) - 32px);
+}
+
+.howto h2 {
+  flex: none;
+  text-align: center;
+}
+
+.howto-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 2px 6px 4px 2px;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+.howto-step {
+  flex: none;
+  background: #fff1dc;
+  border: 4px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 10px 12px 12px;
+}
+
+.howto-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.howto-num {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: var(--gold);
+  color: var(--black);
+  border: 3px solid var(--black);
+  font-size: 0.65rem;
+  line-height: 1;
+}
+
+.howto-head strong {
+  font-size: 0.72rem;
+  line-height: 1.4;
+  color: var(--red);
+  font-weight: normal;
+}
+
+.howto-lines {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.howto-lines li {
+  position: relative;
+  padding-left: 16px;
+  font-size: 0.62rem;
+  line-height: 1.8;
+}
+
+.howto-lines li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 7px;
+  height: 7px;
+  background: var(--amber);
+}
+
+.howto-lines b {
+  font-weight: normal;
+  color: var(--brick);
+}
+
+.howto-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.howto-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--white);
+  border: 3px solid var(--black);
+  padding: 6px 8px;
+  font-size: 0.58rem;
+  line-height: 1.3;
+}
+
+.chip-icon {
+  display: block;
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+
+.chip-icon svg,
+.chip-icon img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.howto .actions {
+  flex: none;
+}

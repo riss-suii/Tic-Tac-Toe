@@ -1,0 +1,77 @@
+h1 {
+  --title-w: clamp(190px, 76vw, 450px);
+  width: var(--title-w);
+  max-width: 100%;
+  margin: 0 auto;
+  container-type: inline-size;
+  text-align: center;
+  text-transform: uppercase;
+  line-height: 1.4;
+  white-space: nowrap;
+  font-size: 0;
+}
+
+h1 span {
+  font-size: 8.3cqw;
+  letter-spacing: 0.06em;
+  text-shadow: 0.11em 0.11em 0 var(--black);
+}
+
+h1 .g {
+  margin-left: 1.06em;
+  color: var(--gold);
+}
+
+h1 .r {
+  color: var(--red);
+}
+
+h1 .p {
+  color: var(--lime);
+}
+
+.status {
+  width: 100%;
+  background: var(--black);
+  border: 4px solid var(--white);
+  padding: 12px;
+  text-align: center;
+  font-size: 0.75rem;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.status .plant-ico {
+  flex: none;
+  display: flex;
+}
+
+.status .plant-ico img {
+  height: 24px;
+  width: auto;
+}
+
+.room {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.room-item {
+  background: var(--black);
+  color: var(--white);
+  border: 3px solid var(--white);
+  padding: 6px 8px;
+  font-size: 0.6rem;
+  line-height: 1.4;
+}
+
+.room-key {
+  color: var(--gold);
+  letter-spacing: 1px;
+}

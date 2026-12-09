@@ -1,0 +1,223 @@
+.stage {
+  position: relative;
+  container-type: size;
+  flex: 1 1 0;
+  min-height: 100px;
+  width: 100%;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
+  place-content: center;
+  align-items: end;
+}
+
+.stage > * {
+  --grid: max(
+    96px,
+    min(
+      calc(100cqw - 2 * var(--pipe-width) - var(--brick-frame-border) - 14px),
+      calc(100cqh - var(--brick-frame-border) - 16px),
+      620px
+    )
+  );
+}
+
+.pipe {
+  width: var(--pipe-width);
+  position: relative;
+  margin-bottom: -14px;
+  z-index: 2;
+}
+
+.pipe .lip {
+  height: clamp(18px, calc(var(--grid) * 0.1), 30px);
+  background: linear-gradient(
+    90deg,
+    var(--lime) 0 18%,
+    var(--pipe) 18% 80%,
+    #006800 80%
+  );
+  border: 4px solid var(--black);
+  margin: 0 -6px;
+}
+
+.pipe .body {
+  height: calc(var(--grid) * 0.5);
+  background: linear-gradient(
+    90deg,
+    var(--lime) 0 14%,
+    var(--pipe) 14% 78%,
+    #006800 78%
+  );
+  border: 4px solid var(--black);
+  border-top: 0;
+}
+
+.frame {
+  position: relative;
+  z-index: 1;
+  padding: var(--brick-frame-pad);
+  background:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 30px,
+      var(--black) 30px 33px
+    ),
+    repeating-linear-gradient(0deg, transparent 0 15px, var(--black) 15px 18px),
+    var(--brick);
+  border: 6px solid var(--black);
+  box-shadow: 8px 8px 0 var(--black);
+}
+
+.gameboard {
+  width: var(--grid);
+  height: var(--grid);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: var(--block-gap);
+  background: var(--black);
+  padding: var(--block-gap);
+  border: 4px solid var(--black);
+}
+
+.cell {
+  position: relative;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  min-width: 0;
+  min-height: 0;
+  font-family: var(--font);
+  outline: none;
+}
+
+.cell .blk {
+  position: absolute;
+  inset: 0;
+  display: block;
+  transition: transform 0.12s;
+}
+
+.cell .blk img,
+.cell .blk svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cell .tok {
+  position: absolute;
+  inset: 12%;
+  display: none;
+  animation: rise 0.35s ease-out;
+}
+
+.cell .tok svg,
+.cell .tok img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+
+.cell.used .tok {
+  display: block;
+}
+
+.cell:not(.used):not(:disabled):hover .blk {
+  transform: translateY(-4px);
+}
+
+.cell:focus-visible .blk {
+  outline: 4px solid var(--white);
+  outline-offset: 2px;
+}
+
+.cell.bump .blk {
+  animation: bump 0.28s ease-out;
+}
+
+.cell.win .blk {
+  animation: flash 0.5s steps(2) infinite;
+}
+
+.cell.win .tok {
+  animation: hop 0.6s ease-in-out infinite;
+}
+
+.cell:disabled {
+  cursor: default;
+}
+
+.coin {
+  --coin-w: clamp(20px, calc(var(--grid) * 0.085), 32px);
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: var(--coin-w);
+  height: calc(var(--coin-w) * 1.143);
+  margin-left: calc(var(--coin-w) / -2);
+  z-index: 5;
+  pointer-events: none;
+  animation: coinpop 0.75s ease-out forwards;
+}
+
+.coin img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: spin 0.28s linear infinite;
+}
+
+@keyframes coinpop {
+  0% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+  60% {
+    transform: translateY(-52px);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-40px);
+    opacity: 0;
+  }
+}
+
+@keyframes spin {
+  0% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.12);
+  }
+  100% {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes flash {
+  50% {
+    filter: brightness(1.6) saturate(1.4);
+  }
+}
+
+@keyframes hop {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+.stage.locked .cell {
+  cursor: not-allowed;
+}
+
+.stage.locked .cell:hover .blk {
+  transform: none;
+}
+
+.cell.nope .blk {
+  animation: shake 0.35s linear;
+}

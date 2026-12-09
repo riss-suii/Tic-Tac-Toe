@@ -1,0 +1,101 @@
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  width: 100%;
+}
+
+.mode-row {
+  display: flex;
+  gap: 10px;
+}
+
+.mode-row .btn {
+  flex: 1;
+  min-width: 0;
+}
+
+.mode-row .btn[aria-pressed="false"] {
+  background: var(--cream);
+  color: var(--black);
+}
+
+.help-block {
+  --help-size: clamp(36px, 5vw, 48px);
+  position: fixed;
+  z-index: 10;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  width: var(--help-size);
+  height: var(--help-size);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-family: var(--font);
+  color: var(--white);
+}
+
+.help-img {
+  display: block;
+  width: var(--help-size);
+  height: var(--help-size);
+  animation: bob 2.2s ease-in-out infinite;
+  filter: drop-shadow(3px 3px 0 var(--black));
+}
+
+.help-img img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.help-block:hover .help-img {
+  filter: drop-shadow(3px 3px 0 var(--black)) brightness(1.12);
+}
+
+.help-block.hit .help-img {
+  animation: bump 0.28s ease-out;
+}
+
+.help-block:focus-visible {
+  outline: 4px solid var(--gold);
+  outline-offset: 4px;
+}
+
+.help-block .coin {
+  --coin-w: 22px;
+}
+
+.help-caption {
+  display: block;
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  padding: 4px 6px;
+  background: var(--black);
+  border: 3px solid var(--white);
+  font-size: 0.5rem;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-shadow: none;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-4px);
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
+}
+
+.help-block:hover .help-caption,
+.help-block:focus-visible .help-caption {
+  opacity: 1;
+  transform: none;
+}
+
+@keyframes bob {
+  50% {
+    transform: translateY(-4px);
+  }
+}

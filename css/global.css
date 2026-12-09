@@ -1,0 +1,149 @@
+:root {
+  --sky: #5c94fc;
+  --pipe: #00a800;
+  --lime: #80d010;
+  --gold: #fac000;
+  --amber: #e45c10;
+  --brick: #c84c0c;
+  --red: #e52521;
+  --cream: #f8d8b0;
+  --black: #181818;
+  --white: #ffffff;
+  --font: "Press Start 2P", "Courier New", monospace;
+
+  --vh: 1vh;
+
+  --ground-height: 64px;
+  --pipe-width: clamp(24px, 7vw, 72px);
+  --brick-frame-pad: clamp(8px, 2.5vw, 14px);
+  --brick-frame-border: clamp(2px, 0.5vw, 4px);
+  --block-gap: clamp(5px, 1.5vw, 10px);
+}
+
+@supports (height: 100svh) {
+  :root {
+    --vh: 1svh;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  font-size: 16px;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+body {
+  font-family: var(--font);
+  color: var(--white);
+  line-height: 1.5;
+  background-color: var(--sky);
+  image-rendering: pixelated;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+input {
+  touch-action: manipulation;
+}
+
+img {
+  max-width:100%;
+}
+
+img.px,
+svg.px {
+  display: block;
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+.shell {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  height: calc(100 * var(--vh));
+  min-height: 0;
+  padding: max(clamp(12px, 2.5vh, 28px), env(safe-area-inset-top))
+    max(clamp(10px, 3vw, 24px), env(safe-area-inset-right))
+    calc(var(--ground-height) + clamp(12px, 3vh, 26px) + env(safe-area-inset-bottom))
+    max(clamp(10px, 3vw, 24px), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(8px, 2vh, 16px);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+@keyframes bump {
+  0% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-14px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+
+@keyframes rise {
+  from {
+    transform: scale(0.2) translateY(16px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.nope {
+  animation: shake 0.35s linear;
+}
+
+@keyframes shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-7px);
+  }
+  40% {
+    transform: translateX(7px);
+  }
+  60% {
+    transform: translateX(-5px);
+  }
+  80% {
+    transform: translateX(5px);
+  }
+}

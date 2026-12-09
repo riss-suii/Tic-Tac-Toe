@@ -1,0 +1,50 @@
+.btn {
+  font-family: var(--font);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  min-height: 44px;
+  color: var(--white);
+  background: var(--red);
+  border: 4px solid var(--black);
+  box-shadow: 0 6px 0 var(--black);
+  padding: 10px 12px;
+  cursor: pointer;
+  text-transform: uppercase;
+  transition:
+    transform 0.08s,
+    box-shadow 0.08s;
+}
+
+.btn:hover {
+  filter: brightness(1.1);
+}
+
+.btn:active {
+  transform: translateY(5px);
+  box-shadow: 0 1px 0 var(--black);
+}
+
+.btn:focus-visible {
+  outline: 4px solid var(--gold);
+  outline-offset: 3px;
+}
+
+.btn.green {
+  background: var(--pipe);
+}
+
+.btn.gold {
+  background: var(--gold);
+  color: var(--black);
+}
+
+.btn[aria-pressed="true"] {
+  box-shadow: 0 2px 0 var(--black);
+  transform: translateY(4px);
+  background: var(--amber);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
