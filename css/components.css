@@ -1,7 +1,7 @@
 /* Super Mario Tic-Tac-Toe: component styles */
 
 /* ---------- Scoreboard ---------- */
-.scoreboard {
+.hud {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

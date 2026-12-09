@@ -12,7 +12,7 @@
   --white: #ffffff;
   --font: "Press Start 2P", "Courier New", monospace;
 
-  ----vh: 1vh;
+  --vh: 1vh;
 
   --ground-height: 64px;
   --pipe-width: clamp(24px, 7vw, 72px);
