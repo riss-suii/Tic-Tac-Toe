@@ -44,7 +44,7 @@ class LobbyPage {
 
     this.twoPlayerButton.type = "button";
     this.twoPlayerButton.classList.add("btn", "green");
-    this.twoPlayerButton.textContent = "2 PLAYERS";
+    this.twoPlayerButton.textContent = "2 PLAYER";
     this.twoPlayerButton.addEventListener("click", () => this.setMode("two-player"));
 
     this.botModeButton.type = "button";
