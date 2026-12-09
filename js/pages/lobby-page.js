@@ -141,7 +141,7 @@ class LobbyPage {
   }
 
   onWatch(handler) {
-    this.watchButton.addEventListener("click", handler(this.getKey()));
+    this.watchButton.addEventListener("click", () => handler(this.getKey()));
   }
 
   onStartBot(handler){

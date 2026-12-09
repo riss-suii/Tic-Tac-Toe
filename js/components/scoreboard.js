@@ -10,7 +10,7 @@ class Scoreboard {
 
    this.panelX = document.createElement("div");
    this.panelD = document.createElement("div");
-   this.panel0 = document,createElement("div");
+   this.panelO = document.createElement("div");
 
    this.iconX = document.createElement("span");
    this.iconD = document.createElement("span");
@@ -33,7 +33,7 @@ class Scoreboard {
   
  setAttributes() {
    this.container.id = "hud-scoreboard";
-   this.container.classList.add("scoreboard");
+   this.container.classList.add("hud");
    this.container.setAttribute("aria-label", "Scoreboard");
 
    this.panelX.id = "panel-mario";

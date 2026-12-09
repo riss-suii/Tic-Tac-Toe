@@ -1,17 +1,69 @@
 class App {
   constructor() {
     this.backdrop = new Backdrop();
+    this.toast = new Toast();
+    this.session = new GameSession(new LocalApi());
     this.lobby = new LobbyPage();
+    this.game = new GamePage(this.session, this.toast);
 
-    this.initialize();
+    this.messages = {
+      KEY_IN_USE: "THAT KEY IS ALREADY IN USE. JOIN IT, OR PICK ANOTHER KEY.",
+      NOT_FOUND: "NO GAME FOUND WITH THAT KEY. ASK THE HOST FOR THE KEY.",
+      FULL: "THAT GAME ALREADY HAS 2 PLAYERS. TRY WATCH INSTEAD."
+    };
   }
 
-  initialize() {
+  start() {
+    Assets.preload();
     this.backdrop.render("app");
     this.lobby.render("app");
+    this.game.render("app");
+    this.toast.render("app");
+    this.showPage("lobby");
+
+    this.lobby.onCreate((key) => this.enter("host", key));
+    this.lobby.onJoin((key) => this.enter("join", key));
+    this.lobby.onWatch((key) => this.enter("watch", key));
+    this.lobby.onStartBot(() => this.startBot());
+
+    this.session.on("state", (snap) => this.showPage(snap.phase));
+    window.addEventListener("pagehide", () => this.session.leaveSilently());
+  }
+
+  showPage(phase) {
+    const inLobby = phase === "lobby";
+    this.lobby.shell.hidden = !inLobby;
+    this.game.shell.hidden = inLobby;
+  }
+
+  startBot() {
+    this.session.playBot();
+  }
+
+  async enter(kind, rawKey) {
+    let key = Helpers.normalizeKey(rawKey);
+    if (!key && kind === "host") key = Helpers.generateKey();
+
+    if (!Helpers.isValidKey(key)) {
+      this.lobby.showMessage("ENTER A KEY WITH 3-16 LETTERS OR NUMBERS.");
+      return;
+    }
+
+    this.lobby.setKey(key);
+    this.lobby.showMessage("");
+    this.lobby.setBusy(true);
+
+    try {
+      const result = await this.session[kind](key);
+      if (!result.ok) this.lobby.showMessage(this.messages[result.reason]);
+    } catch (error) {
+      this.lobby.showMessage("SOMETHING WENT WRONG: " + error.message);
+    } finally {
+      this.lobby.setBusy(false);
+    }
   }
 }
 
 document.addEventListener("DOMContentLoaded", () => {
-  new App();
+  new App().start();
 });
