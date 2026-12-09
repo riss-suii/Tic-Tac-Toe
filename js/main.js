@@ -2,6 +2,7 @@ class App {
   constructor() {
     this.backdrop = new Backdrop();
     this.toast = new Toast();
+    this.help = new HelpBlock();
     this.session = new GameSession(CONFIG.USE_SERVER ? new ServerApi() : new LocalApi());
     this.lobby = new LobbyPage();
     this.game = new GamePage(this.session, this.toast);
@@ -19,6 +20,7 @@ class App {
     this.lobby.render("app");
     this.game.render("app");
     this.toast.render("app");
+    this.help.render("app");
     this.showPage("lobby");
 
     this.lobby.onCreate((key) => this.enter("host", key));
