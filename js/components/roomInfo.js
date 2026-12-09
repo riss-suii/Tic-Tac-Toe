@@ -27,7 +27,7 @@ class RoomInfo {
       host: "YOU: MARIO (P1)",
       guest: "YOU: LUIGI (P2)",
       spectator: "SPECTATING",
-      solo: "YOU: MARIO VS BOWSER"
+      solo: "YOU: MARIO"
     };
     this.keyLabel.textContent = vsBot ? "PRACTICE" : "KEY: " + key;
     this.roleLabel.textContent = roles[role] || "";

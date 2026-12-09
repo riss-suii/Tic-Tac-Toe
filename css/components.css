@@ -63,11 +63,11 @@
   justify-content: center;
   gap: 10px;
 }
-.status .coin-ico {
+.status .plant-ico {
   flex: none;
   display: flex;
 }
-.status .coin-ico img {
+.status .plant-ico img {
   height: 24px;
   width: auto;
 }

@@ -6,8 +6,8 @@ class GameBoard {
   }
 
   initializeElements() {
-    this.cellHandler = null; // set by onCellClick()
-    this.shown = Array(9).fill(null); // which tile each block is currently showing
+    this.cellHandler = null; 
+    this.shown = Array(9).fill(null); 
 
     this.stage = document.createElement("section");
 
@@ -96,7 +96,7 @@ class GameBoard {
     this.popCoin(index);
 
     setTimeout(() => {
-      if (this.shown[index] !== tile) return; // changed again in the meantime
+      if (this.shown[index] !== tile) return; 
       cell.classList.add("used");
       this.blocks[index].replaceChildren(Assets.usedBlock);
       this.tokens[index].replaceChildren(Helpers.tokenFor(tile, vsBot));
@@ -137,7 +137,7 @@ class GameBoard {
   shake(index) {
     const cell = this.cells[index];
     cell.classList.remove("nope");
-    void cell.offsetWidth; // restart the animation
+    void cell.offsetWidth; 
     cell.classList.add("nope");
     setTimeout(() => cell.classList.remove("nope"), 400);
   }

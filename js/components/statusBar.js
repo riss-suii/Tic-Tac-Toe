@@ -1,4 +1,3 @@
-// Black message bar under the scoreboard ("MARIO'S TURN", "STAGE CLEAR!", ...)
 class StatusBar {
   constructor() {
     this.initializeElements();
@@ -18,8 +17,8 @@ class StatusBar {
     this.container.setAttribute("role", "status");
     this.container.setAttribute("aria-live", "polite");
 
-    this.icon.classList.add("coin-ico");
-    this.icon.replaceChildren(Assets.coin);
+    this.icon.classList.add("plant-ico");
+    this.icon.replaceChildren(Assets.plant);
 
     this.text.id = "status-text";
     this.text.textContent = "MARIO'S TURN";
