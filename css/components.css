@@ -1,5 +1,3 @@
-/* Super Mario Tic-Tac-Toe: component styles */
-
 /* ---------- Scoreboard ---------- */
 .hud {
   width: 100%;
@@ -123,7 +121,6 @@
 }
 
 /* ---------- Game Board ---------- */
-/* The stage takes whatever height is left; the board is the biggest square that fits inside it */
 .stage {
   position: relative;
   container-type: size;

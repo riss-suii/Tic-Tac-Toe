@@ -114,10 +114,10 @@
   }
   .panel small {
     display: none;
-  } /* the losses line repeats the other player's wins */
+  } 
   #game-page > .room {
     display: none;
-  } /* the key is shown in the waiting popup */
+  } 
   .status {
     min-height: 44px;
     padding: 6px;
@@ -205,10 +205,10 @@
   }
   #game-page > .room {
     display: none;
-  } /* the key is shown in the waiting popup */
+  } 
   .panel small {
     display: none;
-  } /* the losses line repeats the other player's wins */
+  } 
   .btn {
     font-size: 0.6rem;
   }
