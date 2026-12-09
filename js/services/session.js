@@ -11,7 +11,7 @@ class GameSession {
     this.stopPolling();
     clearTimeout(this.botTimer);
     this.vsBot = false;
-    this.first = "X"; // tile that moves first: Mario always starts
+    this.first = "X"; 
     this.key = "";
     this.role = null;
     this.myTile = null;
@@ -26,8 +26,8 @@ class GameSession {
     this.endReason = "";
     this.missCount = 0;
     this.netErrors = 0;
-    this.locked = false; // true while we are sending something, so polling stays out of the way
-    this.busy = false; // true while a poll is in flight
+    this.locked = false; 
+    this.busy = false; 
   }
 
   on(event, handler) {
@@ -86,8 +86,14 @@ class GameSession {
     return { ok: true };
   }
 
-  // Bowser practice game: not added yet
-  playBot() {}
+  playBot() {
+    this.clear();
+    this.vsBot = true;
+    this.role = "solo"
+    this.myTile = "X"
+    this.round = 1;
+    this.startRound(Helpers.emptyBoard());
+  }
 
   begin(key, role, tile) {
     this.clear();
@@ -244,8 +250,36 @@ class GameSession {
     }
   }
 
-  // Bowser's move: not added yet
-  botTurn() {}
+  botTurn() {
+    clearTimeout(this.botTimer);
+    this.botTimer = setTimeout(() => {
+      if (!this.vsBot || this.phase !== "playing") return;
+      const index = this.bestMove("O");
+      if (index === -1) return;
+      this.board[index] = "O";
+      this.checkResult();
+      this.publish();
+    }, 600);
+  }
+
+  bestMove(tile) {
+    const other = tile === "X" ? "O" : "X";
+    const empty = this.board.map((c, i) => (c ? -1 : i)).filter((i) => i >= 0);
+    if (!empty.length) return -1;
+
+    const finds = (who) =>
+      empty.find((i) => {
+        const copy = [...this.board];
+        copy[i] = who;
+        return Helpers.checkWin(copy);
+      });
+
+    const win = finds(tile);
+    if (win !== undefined) return win;
+    const block = finds(other);
+    if (block !== undefined) return block;
+    for (const i of [4, 0, 2, 6, 8, 1, 3, 5, 7]) if (empty.includes(i)) return i;
+  }
 
   async playAgain() {
     if (this.role === "spectator" || this.phase !== "finished") return { ok: false, reason: "NOT_FINISHED" };
@@ -262,9 +296,9 @@ class GameSession {
     try {
       const status = await this.api.check(this.key);
       if (status.exists && !status.started) {
-        await this.api.createGame(this.key); // the opponent already set up the rematch: join it
+        await this.api.createGame(this.key); 
       } else {
-        await this.api.reset(this.key); // set up a fresh game and wait for the opponent
+        await this.api.reset(this.key); 
         await this.api.createGame(this.key).catch(() => {});
       }
       this.rematchRequested = true;
