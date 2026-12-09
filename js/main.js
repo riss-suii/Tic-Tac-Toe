@@ -2,7 +2,7 @@ class App {
   constructor() {
     this.backdrop = new Backdrop();
     this.toast = new Toast();
-    this.session = new GameSession(new LocalApi());
+    this.session = new GameSession(CONFIG.USE_SERVER ? new ServerApi() : new LocalApi());
     this.lobby = new LobbyPage();
     this.game = new GamePage(this.session, this.toast);
 

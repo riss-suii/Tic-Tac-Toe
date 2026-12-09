@@ -1,4 +1,7 @@
 const CONFIG = {
+    USE_SERVER: false, // false = play in the browser only (localStorage)
+    API_BASE: "/tictactoe/tictactoeserver",
+
     POLL_MS: 1000, 
     MISS_LIMIT: 3, 
     
