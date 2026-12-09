@@ -2,6 +2,7 @@ class LocalApi {
   constructor() {
     this.storeKey = "marioTicTacToeLocalGames";
     this.maxAgeMs = 30 * 60 * 1000;
+    this.supportsReady = true; // can sync "both players pressed ROLL"
   }
 
   read() {

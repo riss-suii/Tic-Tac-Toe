@@ -88,4 +88,4 @@ class Scoreboard {
       console.error("Target element not found");
     }
   }
-}  
+}  

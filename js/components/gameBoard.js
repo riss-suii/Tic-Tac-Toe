@@ -150,4 +150,4 @@ class GameBoard {
       console.error("Target element not found");
     }
   }
-}
+}

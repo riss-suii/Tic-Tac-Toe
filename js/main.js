@@ -2,10 +2,11 @@ class App {
   constructor() {
     this.backdrop = new Backdrop();
     this.toast = new Toast();
-    this.help = new HelpBlock();
+    this.audio = new GameAudio();
+    this.help = new HelpBlock(this.audio);
     this.session = new GameSession(CONFIG.USE_SERVER ? new ServerApi() : new LocalApi());
     this.lobby = new LobbyPage();
-    this.game = new GamePage(this.session, this.toast);
+    this.game = new GamePage(this.session, this.toast, this.audio);
 
     this.messages = {
       KEY_IN_USE: "THAT KEY IS ALREADY IN USE. JOIN IT, OR PICK ANOTHER KEY.",
@@ -28,6 +29,10 @@ class App {
     this.lobby.onWatch((key) => this.enter("watch", key));
     this.lobby.onStartBot(() => this.startBot());
 
+    // Browsers only allow sound after a user gesture, so unlock on the first click/tap/key
+    const unlock = () => this.audio.unlock();
+    ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
+
     this.session.on("state", (snap) => this.showPage(snap.phase));
     window.addEventListener("pagehide", () => this.session.leaveSilently());
   }
@@ -39,6 +44,8 @@ class App {
   }
 
   startBot() {
+    this.audio.unlock();
+    this.audio.click();
     this.session.playBot();
   }
 
@@ -54,6 +61,8 @@ class App {
     this.lobby.setKey(key);
     this.lobby.showMessage("");
     this.lobby.setBusy(true);
+    this.audio.unlock();
+    this.audio.click();
 
     try {
       const result = await this.session[kind](key);

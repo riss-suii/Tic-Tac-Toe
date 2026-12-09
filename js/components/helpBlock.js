@@ -27,7 +27,8 @@ class HelpBlock {
       {
         title: "WHO GOES FIRST",
         lines: [
-          { text: "The player with Mario character always goes first." },
+          { text: "Both players press ROLL. When both are ready, the dice tumble." },
+          { text: "The higher number goes first. A tie rolls again." },
         ]
       },
       {

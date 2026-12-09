@@ -41,4 +41,4 @@ class RoomInfo {
         console.error("Target element not found");
     }
   }
-}
+}

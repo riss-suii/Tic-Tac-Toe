@@ -34,4 +34,4 @@ class Title {
       console.error("Target element not found")
     }
   }
-}
+}

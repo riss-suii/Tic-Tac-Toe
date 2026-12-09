@@ -1,6 +1,7 @@
 class ServerApi {
   constructor(base = CONFIG.API_BASE) {
     this.base = base.replace(/\/$/, "");
+    this.supportsReady = false; // the servlets have no "ready" action yet
   }
 
   async call(action, params) {

@@ -4,14 +4,21 @@ class GameSession {
     this.listeners = {};
     this.timer = null;
     this.botTimer = null;
+    this.rollTimer = null;
+    this.cpu = new BowserCPU();
     this.clear();
   }
 
   clear() {
     this.stopPolling();
     clearTimeout(this.botTimer);
+    clearTimeout(this.rollTimer);
     this.vsBot = false;
     this.first = "X"; 
+    this.dice = null; 
+    this.rollPressed = false; 
+    this.oppReady = false; 
+    this.rollStarted = false; 
     this.key = "";
     this.role = null;
     this.myTile = null;
@@ -30,6 +37,7 @@ class GameSession {
     this.busy = false; 
   }
 
+  // ---------- Events ----------
   on(event, handler) {
     if (!this.listeners[event]) this.listeners[event] = [];
     this.listeners[event].push(handler);
@@ -48,6 +56,10 @@ class GameSession {
       board: [...this.board],
       turn: this.phase === "playing" ? Helpers.nextTurn(this.board, this.first) : null,
       first: this.first,
+      dice: this.dice,
+      rollPressed: this.rollPressed,
+      oppReady: this.oppReady,
+      rollStarted: this.rollStarted,
       result: this.result,
       scores: { ...this.scores },
       round: this.round,
@@ -62,6 +74,7 @@ class GameSession {
     this.emit("state", this.snapshot());
   }
 
+  // ---------- Entering a game ----------
   async host(key) {
     const status = await this.api.check(key);
     if (status.exists) return { ok: false, reason: "KEY_IN_USE" };
@@ -89,10 +102,10 @@ class GameSession {
   playBot() {
     this.clear();
     this.vsBot = true;
-    this.role = "solo"
-    this.myTile = "X"
+    this.role = "solo";
+    this.myTile = "X";
     this.round = 1;
-    this.startRound(Helpers.emptyBoard());
+    this.startRolling(Helpers.emptyBoard());
   }
 
   begin(key, role, tile) {
@@ -105,6 +118,7 @@ class GameSession {
     this.startPolling();
   }
 
+  // ---------- Polling ----------
   startPolling() {
     this.stopPolling();
     if (!this.storageListener) {
@@ -141,6 +155,8 @@ class GameSession {
         return;
       }
 
+      if (this.phase === "rolling" && this.role !== "spectator") this.applyReady(status.ready);
+
       const board = await this.api.board(key);
       if (key !== this.key || this.locked || this.phase === "lobby" || this.phase === "ended") return;
       this.applyBoard(board);
@@ -166,6 +182,14 @@ class GameSession {
   }
 
   applyBoard(board) {
+    if (this.phase === "rolling") {
+      if (!Helpers.sameBoard(board, this.board)) {
+        this.board = board;
+        this.publish();
+      }
+      return;
+    }
+
     const newRound = this.phase === "waiting" || (this.phase === "finished" && Helpers.isBoardEmpty(board));
 
     if (newRound) {
@@ -175,20 +199,84 @@ class GameSession {
       this.rematchRequested = false;
       this.rematchInvite = false;
 
-      this.startRound(board);
+      if (this.role === "spectator") {
+        this.first = null;
+        this.dice = null;
+        this.phase = "playing";
+        this.board = board;
+        this.inferFirst();
+        this.checkResult();
+        this.publish();
+      } else {
+        this.startRolling(board);
+      }
       return;
     }
 
     if (this.phase === "playing" && !Helpers.sameBoard(board, this.board)) {
       this.board = board;
+      this.inferFirst();
       this.checkResult();
       this.publish();
     }
   }
 
-  startRound(board) {
-    this.first = "X";
+  inferFirst() {
+    if (this.role !== "spectator" || this.first) return;
+    const x = this.board.filter((tile) => tile === "X").length;
+    const o = this.board.filter((tile) => tile === "O").length;
+    if (x > o) this.first = "X";
+    else if (o > x) this.first = "O";
+  }
+
+  startRolling(board) {
+    const seed = this.vsBot ? "bot-" + Date.now() + "-" + Math.random() : this.key + "#" + this.round;
+    this.dice = Dice.decide(seed);
+    this.first = this.dice.first;
     this.board = board;
+    this.phase = "rolling";
+    this.rollPressed = false;
+    this.oppReady = this.vsBot; // Bowser is always ready
+    this.rollStarted = false;
+    clearTimeout(this.rollTimer);
+    this.publish();
+  }
+
+  async rollDice() {
+    if (this.phase !== "rolling" || this.rollPressed) return;
+    this.rollPressed = true;
+    // Bowser is always ready; a server without a "ready" endpoint can't sync both presses
+    if (this.vsBot || !this.api.supportsReady) return this.beginRoll();
+    this.publish();
+
+    try {
+      this.applyReady(await this.api.ready(this.key, this.myTile));
+    } catch (error) {
+      this.rollPressed = false; 
+      this.publish();
+      this.emit("problem", "COULD NOT ROLL - TRY AGAIN");
+    }
+  }
+
+  applyReady(ready) {
+    const opponent = this.myTile === "X" ? "O" : "X";
+    const oppReady = Boolean(ready && ready[opponent]);
+    if (oppReady !== this.oppReady) {
+      this.oppReady = oppReady;
+      this.publish();
+    }
+    if (this.phase === "rolling" && this.rollPressed && this.oppReady && !this.rollStarted) this.beginRoll();
+  }
+
+  beginRoll() {
+    this.rollStarted = true;
+    this.publish();
+    clearTimeout(this.rollTimer);
+    this.rollTimer = setTimeout(() => this.finishRolling(), Dice.durationMs(this.dice));
+  }
+
+  finishRolling() {
+    if (this.phase !== "rolling") return;
     this.phase = "playing";
     this.checkResult();
     this.publish();
@@ -215,11 +303,13 @@ class GameSession {
 
   end(reason) {
     this.stopPolling();
+    clearTimeout(this.rollTimer);
     this.phase = "ended";
     this.endReason = reason;
     this.publish();
   }
 
+  // ---------- Player actions ----------
   async move(index) {
     if (this.role === "spectator") return { ok: false, reason: "SPECTATOR" };
     if (this.phase !== "playing") return { ok: false, reason: "NOT_PLAYING" };
@@ -271,7 +361,7 @@ class GameSession {
       this.result = null;
       this.counted = false;
       this.round++;
-      this.startRound(Helpers.emptyBoard());
+      this.startRolling(Helpers.emptyBoard());
       return { ok: true };
     }
     this.locked = true;
@@ -279,7 +369,7 @@ class GameSession {
     try {
       const status = await this.api.check(this.key);
       if (status.exists && !status.started) {
-        await this.api.createGame(this.key); 
+        await this.api.createGame(this.key);
       } else {
         await this.api.reset(this.key); 
         await this.api.createGame(this.key).catch(() => {});

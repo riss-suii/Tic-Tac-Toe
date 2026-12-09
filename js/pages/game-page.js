@@ -1,7 +1,8 @@
 class GamePage {
-  constructor(session, toast) {
+  constructor(session, toast, audio) {
     this.session = session;
     this.toast = toast;
+    this.audio = audio;
 
     this.initializeElements();
     this.setAttributes();
@@ -17,6 +18,7 @@ class GamePage {
     this.board = new GameBoard();
     this.controls = new Controls();
     this.modal = new Modal();
+    this.diceRoll = new DiceRoll();
 
     this.shell = document.createElement("main");
 
@@ -24,6 +26,8 @@ class GamePage {
     this.lastBoard = Helpers.emptyBoard();
     this.lastPhase = "lobby";
     this.lastTurn = null;
+    this.lastDice = null;
+    this.rollPlayed = false;
     this.modalKey = "";
     this.confirmingExit = false;
     this.finishedRound = -1;
@@ -49,12 +53,19 @@ class GamePage {
   bindEvents() {
     this.board.onCellClick((index) => this.handleCell(index));
     this.controls.onExit(() => this.requestExit());
+    this.controls.setMuted(this.audio.muted);
+    this.controls.onMute(() => {
+      const muted = this.audio.toggleMuted();
+      this.controls.setMuted(muted);
+      if (!muted) this.audio.coin();
+    });
     this.session.on("state", (snap) => this.update(snap));
     this.session.on("problem", (message) => this.toast.show(message, "error"));
   }
 
   // ---------- Player input ----------
   async handleCell(index) {
+    this.audio.unlock();
     const snap = this.session.snapshot();
 
     if (snap.role === "spectator") return this.reject(index, "SPECTATORS CAN'T PLAY - ENJOY THE SHOW!");
@@ -70,6 +81,7 @@ class GamePage {
   }
 
   reject(index, message) {
+    this.audio.enemyMark();
     this.board.shake(index);
     this.toast.show(message, "error");
   }
@@ -106,8 +118,73 @@ class GamePage {
     this.controls.setRole(snap.role);
     this.scoreboard.update({ scores: snap.scores, turn: snap.turn, me: snap.myTile, vsBot: snap.vsBot });
     this.status.setMessage(this.statusText(snap));
+    this.playSounds(snap);
     this.renderBoard(snap);
+    this.renderDice(snap);
     this.renderModal(snap);
+
+    this.lastPhase = snap.phase;
+    this.lastTurn = snap.turn;
+    this.lastBoard = [...snap.board];
+  }
+
+  // Sound for marks placed on the board and for the end of a round
+  playSounds(snap) {
+    snap.board.forEach((tile, i) => {
+      if (!tile || this.lastBoard[i]) return;
+      if (snap.role === "spectator" || tile === snap.myTile) this.audio.mark();
+      else this.audio.enemyMark();
+    });
+
+    if (snap.phase === "finished" && this.lastPhase !== "finished" && snap.result) {
+      if (snap.result.draw) this.audio.draw();
+      else if (snap.role === "spectator" || snap.result.winner === snap.myTile) this.audio.win();
+      else this.audio.lose();
+    }
+  }
+
+  renderDice(snap) {
+    if (snap.phase !== "rolling") {
+      this.diceRoll.hide();
+      return;
+    }
+    if (snap.dice !== this.lastDice) {
+      this.lastDice = snap.dice;
+      this.rollPlayed = false;
+      this.diceRoll.prepare({
+        vsBot: snap.vsBot,
+        me: snap.myTile,
+        onPress: () => {
+          this.audio.unlock();
+          this.audio.click();
+          this.session.rollDice();
+        }
+      });
+    }
+    if (!snap.rollStarted) {
+      const opponent = Helpers.playerName(Helpers.otherTile(snap.myTile), snap.vsBot);
+      this.diceRoll.setMessage(this.rollPrompt(snap, opponent));
+      this.diceRoll.setReady(snap.myTile, snap.rollPressed);
+      this.diceRoll.setReady(Helpers.otherTile(snap.myTile), snap.oppReady);
+      this.diceRoll.setButtonEnabled(!snap.rollPressed);
+    }
+    if (snap.rollStarted && !this.rollPlayed) {
+      this.rollPlayed = true;
+      this.diceRoll.play({
+        dice: snap.dice,
+        vsBot: snap.vsBot,
+        me: snap.myTile,
+        onSpin: () => this.audio.roll(),
+        onSettle: () => this.audio.coin(),
+        onDone: () => this.audio.start()
+      });
+    }
+  }
+
+  rollPrompt(snap, opponent) {
+    if (snap.rollPressed) return "WAITING FOR " + opponent + " TO PRESS ROLL...";
+    if (snap.oppReady) return opponent + " IS READY! PRESS ROLL!";
+    return "BOTH PLAYERS PRESS ROLL TO START!";
   }
 
   renderBoard(snap) {
@@ -289,7 +366,7 @@ class GamePage {
   render(target) {
     const parent = document.getElementById(target);
     if (parent) {
-      parent.append(this.shell, this.modal.overlay);
+      parent.append(this.shell, this.modal.overlay, this.diceRoll.overlay);
     } else {
       console.error("Target element not found");
     }

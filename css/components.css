@@ -595,6 +595,91 @@
   gap: 14px;
 }
 
+/* Dice roll (components/diceRoll.js) */
+.dice-row {
+  display: flex;
+  gap: clamp(14px, 6vw, 28px);
+  justify-content: center;
+  margin: 6px 0 14px;
+}
+.dice-player {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.55rem;
+  line-height: 1.4;
+}
+.dice-icon svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+}
+.dice-icon img {
+  height: 40px;
+  width: auto;
+  display: block;
+}
+.die {
+  width: clamp(62px, 19vw, 76px);
+  height: clamp(62px, 19vw, 76px);
+  background: var(--white);
+  border: 5px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  display: grid;
+  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  padding: 8px;
+  gap: 2px;
+}
+.die {
+  position: relative;
+}
+.die i {
+  visibility: hidden;
+  background: var(--black);
+}
+.die.blank::after {
+  content: "?";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.6rem;
+  color: var(--black);
+}
+.die i.on {
+  visibility: visible;
+}
+.die.spinning {
+  animation: tumble 0.3s linear infinite;
+}
+.die.winner {
+  background: var(--gold);
+  outline: 4px solid var(--red);
+}
+.dice-message {
+  min-height: 2.4em;
+  font-size: 0.7rem !important;
+  line-height: 1.6;
+}
+@keyframes tumble {
+  0% {
+    transform: rotate(0) translateY(0);
+  }
+  25% {
+    transform: rotate(14deg) translateY(-10px);
+  }
+  50% {
+    transform: rotate(0) translateY(0);
+  }
+  75% {
+    transform: rotate(-14deg) translateY(-10px);
+  }
+  100% {
+    transform: rotate(0) translateY(0);
+  }
+}
+
 /* ---------- Help block (components/helpBlock.js) ---------- */
 .help-block {
   --help-size: clamp(36px, 5vw, 48px);
@@ -651,7 +736,9 @@
   opacity: 0;
   pointer-events: none;
   transform: translateY(-4px);
-  transition: opacity 0.15s, transform 0.15s;
+  transition:
+    opacity 0.15s,
+    transform 0.15s;
 }
 .help-block:hover .help-caption,
 .help-block:focus-visible .help-caption {
@@ -778,4 +865,13 @@
 }
 .howto .actions {
   flex: none;
+}
+
+.dice-ready {
+  min-height: 1em;
+  font-size: 0.5rem;
+  color: var(--amber);
+}
+.dice-ready.on {
+  color: var(--pipe);
 }
