@@ -29,6 +29,27 @@ export class LocalApi {
     }
   }
 
+  setLeft(key, tile, value) {
+    const games = this.read();
+    const game = games[key];
+    if (!game) return;
+    game.left = { ...(game.left || {}), [tile]: value };
+    this.write(games);
+  }
+
+  async armLeft(key, tile) {
+    this.setLeft(key, tile, false);
+  }
+
+  markLeft(key, tile) {
+    this.setLeft(key, tile, true);
+  }
+
+  async hasLeft(key, tile) {
+    const game = this.read()[key];
+    return Boolean(game && game.left && game.left[tile]);
+  }
+
   async createGame(key) {
     const games = this.read();
     const game = games[key];

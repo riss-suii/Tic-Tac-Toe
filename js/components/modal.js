@@ -12,6 +12,7 @@ export class Modal {
     this.title = document.createElement("h2");
     this.text = document.createElement("p");
     this.code = document.createElement("div");
+    this.details = document.createElement("div");
     this.actions = document.createElement("div");
   }
 
@@ -27,15 +28,16 @@ export class Modal {
 
     this.title.id = "popup-title";
     this.code.classList.add("code");
+    this.details.classList.add("details");
     this.actions.classList.add("actions");
   }
 
   appendElements() {
     this.overlay.append(this.card);
-    this.card.append(this.icon, this.title, this.text, this.code, this.actions);
+    this.card.append(this.icon, this.title, this.text, this.code, this.details, this.actions);
   }
 
-  show({ title, text = "", icon = null, code = "", tone = "", buttons = [] }) {
+  show({ title, text = "", icon = null, code = "", details = [], tone = "", buttons = [] }) {
     this.title.textContent = title;
     this.title.className = tone;
     this.text.textContent = text;
@@ -45,6 +47,14 @@ export class Modal {
     this.icon.hidden = !icon;
     this.code.textContent = code;
     this.code.hidden = !code;
+    this.details.replaceChildren(
+      ...details.map((line) => {
+        const row = document.createElement("p");
+        row.textContent = line;
+        return row;
+      })
+    );
+    this.details.hidden = !details.length;
 
     this.actions.replaceChildren();
     buttons.forEach((config) => {

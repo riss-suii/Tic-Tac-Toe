@@ -41,6 +41,8 @@ export class GameSession {
     this.endReason = "";
     this.missCount = 0;
     this.netErrors = 0;
+    this.oppAway = false;
+    this.awaySince = 0;
     this.locked = false;
     this.busy = false;
   }
@@ -73,6 +75,7 @@ export class GameSession {
       rematchRequested: this.rematchRequested,
       rematchInvite: this.rematchInvite,
       endReason: this.endReason,
+      oppAway: this.oppAway,
       vsBot: this.vsBot
     };
   }
@@ -133,7 +136,49 @@ export class GameSession {
     this.myTile = tile;
     this.phase = "waiting";
     this.publish();
+    this.armLeft();
     this.startPolling();
+  }
+
+  isPlayer() {
+    return this.role === "host" || this.role === "guest";
+  }
+
+  // Get this player's "left" marker ready (also clears it after a refresh)
+  armLeft() {
+    if (!this.isPlayer() || !this.key || !this.api.armLeft) return;
+    this.api.armLeft(this.key, this.myTile).catch(() => {});
+  }
+
+  // Did the opponent close their page? Returns true when poll should stop here.
+  async checkAway(key) {
+    if (!this.isPlayer() || this.round < 1 || !this.api.hasLeft) return false;
+    const away = await this.api.hasLeft(key, Helpers.otherTile(this.myTile));
+    if (key !== this.key || this.phase === "lobby" || this.phase === "ended") return true;
+
+    if (!away) {
+      this.awaySince = 0;
+      if (this.oppAway) {
+        this.oppAway = false;
+        this.publish();
+      }
+      return false;
+    }
+
+    // A refresh clears the marker within a second or two, so wait a bit before telling the player
+    if (!this.awaySince) this.awaySince = Date.now();
+    const gone = Date.now() - this.awaySince;
+    if (gone >= CONFIG.AWAY_LIMIT_MS) {
+      this.clearReady();
+      this.api.reset(key).catch(() => {});
+      this.end("OPPONENT_LEFT");
+      return true;
+    }
+    if (gone >= CONFIG.AWAY_NOTICE_MS && !this.oppAway) {
+      this.oppAway = true;
+      this.publish();
+    }
+    return false;
   }
 
   startPolling() {
@@ -165,6 +210,8 @@ export class GameSession {
         this.handleMissing();
         return;
       }
+
+      if (await this.checkAway(key)) return;
       if (!status.started) {
         this.handleNotStarted();
         return;
@@ -418,14 +465,15 @@ export class GameSession {
   }
 
   async exit() {
-    const isPlayer = this.role === "host" || this.role === "guest";
     const key = this.key;
     const alreadyOver = this.phase === "ended";
+    // Players see the final score before going back to the lobby (not if no round was played yet)
+    const showScore = !alreadyOver && this.role !== "spectator" && this.round > 0;
     this.locked = true;
     this.stopPolling();
 
     try {
-      if (isPlayer && key && !alreadyOver) {
+      if (this.isPlayer() && key && !alreadyOver) {
         this.clearReady();
         await this.api.reset(key);
       }
@@ -433,13 +481,28 @@ export class GameSession {
     }
 
     this.clearSession();
+    if (showScore) {
+      this.locked = false;
+      this.end("YOU_LEFT");
+      return;
+    }
+    this.backToLobby();
+  }
+
+  backToLobby() {
+    this.clearSession();
     this.clear();
     this.publish();
   }
 
+  // Page is closing or reloading: keep the session so a reload can reconnect,
+  // and tell the opponent we're gone (a reload clears this again right away)
   leaveSilently() {
     this.saveSession();
+    const active = this.phase !== "lobby" && this.phase !== "ended";
+    if (this.isPlayer() && this.key && active && this.api.markLeft) this.api.markLeft(this.key, this.myTile);
   }
+
 
   saveSession() {
     const online = ["host", "guest", "spectator"].includes(this.role);
@@ -499,6 +562,7 @@ export class GameSession {
       this.myTile = saved.myTile;
       this.round = saved.round;
       this.scores = { ...saved.scores };
+      this.armLeft(); // we're back: clear the "left" marker the reload set
 
       if (!status.started || saved.phase === "waiting") {
         this.phase = "waiting";

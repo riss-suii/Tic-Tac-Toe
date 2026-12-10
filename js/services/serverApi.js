@@ -39,6 +39,10 @@ export class ServerApi {
     return key + "_ready_" + round + "_" + tile.toLowerCase();
   }
 
+  leftKey(key, tile) {
+    return key + "_left_" + tile.toLowerCase();
+  }
+
   async isFull(key) {
     return (await this.call("check", { key })) === "true";
   }
@@ -87,8 +91,31 @@ export class ServerApi {
 
   async reset(key) {
     await this.call("reset", { key });
-    await this.call("reset", { key: this.ownerKey(key) });
+    await Promise.all(
+      [this.ownerKey(key), this.leftKey(key, "X"), this.leftKey(key, "O")].map((marker) => this.call("reset", { key: marker }))
+    );
     return { ok: true };
+  }
+
+  // "Left" marker: half-filled (1 player) while this player is in the game.
+  // Closing the page adds the 2nd player, so check on it turns "true".
+  async armLeft(key, tile) {
+    const marker = this.leftKey(key, tile);
+    await this.call("reset", { key: marker });
+    await this.call("createGame", { key: marker });
+  }
+
+  // Runs while the page is closing: one request, sent with keepalive so the browser still delivers it
+  markLeft(key, tile) {
+    const params = new URLSearchParams({ key: this.leftKey(key, tile) });
+    try {
+      fetch(this.base + "/createGame?" + params, { cache: "no-store", keepalive: true }).catch(() => {});
+    } catch (error) {
+    }
+  }
+
+  async hasLeft(key, tile) {
+    return this.isFull(this.leftKey(key, tile));
   }
 
   async board(key) {

@@ -75,8 +75,11 @@ class App {
   }
 
   async enter(kind, rawKey) {
-    let key = Helpers.normalizeKey(rawKey);
-    if (!key && kind === "host") key = Helpers.generateKey();
+    const key = Helpers.normalizeKey(rawKey);
+    if (!key) {
+      this.lobby.showMessage(kind === "host" ? "ENTER A GAME KEY, OR PRESS AUTO TO MAKE ONE." : "ENTER THE GAME KEY.");
+      return;
+    }
 
     if (!Helpers.isValidKey(key)) {
       this.lobby.showMessage("ENTER A KEY WITH 3-16 LETTERS OR NUMBERS.");

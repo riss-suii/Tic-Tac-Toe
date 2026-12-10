@@ -7,6 +7,7 @@ import { Scoreboard } from "../components/scoreboard.js";
 import { StatusBar } from "../components/statusBar.js";
 import { Title } from "../components/title.js";
 import { Assets } from "../utils/assets.js";
+import { CONFIG } from "../utils/config.js";
 import { Helpers } from "../utils/helpers.js";
 
 export class GamePage {
@@ -122,6 +123,9 @@ export class GamePage {
   }
 
   update(snap) {
+    if (this.lastSnap && this.lastSnap.oppAway && !snap.oppAway && snap.phase !== "ended" && snap.phase !== "lobby") {
+      this.toast.show(Helpers.playerName(Helpers.otherTile(snap.myTile)) + " IS BACK!");
+    }
     this.lastSnap = snap;
 
     this.room.update(snap);
@@ -249,6 +253,7 @@ export class GamePage {
     if (snap.phase === "lobby") return null;
     if (snap.phase === "ended") return this.endedPopup(snap);
     if (this.confirmingExit) return this.confirmPopup(snap);
+    if (snap.oppAway) return this.awayPopup(snap);
     if (snap.phase === "waiting") return this.waitingPopup(snap);
     if (snap.phase === "finished") return this.finishedPopup(snap);
     return null;
@@ -358,19 +363,58 @@ export class GamePage {
     };
   }
 
-  endedPopup(snap) {
-    const left = snap.endReason === "OPPONENT_LEFT";
+  awayPopup(snap) {
+    const opponent = Helpers.playerName(Helpers.otherTile(snap.myTile));
+    const seconds = Math.round(CONFIG.AWAY_LIMIT_MS / 1000);
     return {
-      key: "ended",
+      key: "away",
       config: {
-        title: left ? "OPPONENT LEFT" : "GAME ENDED",
-        text: left ? "YOUR OPPONENT EXITED, SO THE GAME HAS ENDED." : "THE PLAYERS HAVE LEFT THIS GAME.",
+        title: opponent + " DISCONNECTED",
+        text: opponent + " CLOSED THE GAME.",
         icon: Assets.coin,
         tone: "bad",
-        buttons: [{ label: "BACK TO LOBBY", kind: "green", handler: () => this.leave() }]
+        buttons: [{ label: "LEAVE GAME", handler: () => this.leave() }]
       }
     };
   }
+
+  endedPopup(snap) {
+    const reasons = {
+      YOU_LEFT: ["FINAL SCORE", "YOU LEFT THE GAME."],
+      OPPONENT_LEFT: ["OPPONENT LEFT", "YOUR OPPONENT LEFT, SO THE GAME HAS ENDED."],
+      GAME_ENDED: ["GAME ENDED", "THE PLAYERS HAVE LEFT THIS GAME."]
+    };
+    const [title, text] = reasons[snap.endReason] || reasons.GAME_ENDED;
+    return {
+      key: "ended-" + snap.endReason,
+      config: {
+        title,
+        text,
+        icon: Assets.coin,
+        tone: snap.endReason === "YOU_LEFT" ? "" : "bad",
+        details: this.finalScore(snap),
+        buttons: [{ label: "BACK TO LOBBY", kind: "green", handler: () => this.session.backToLobby() }]
+      }
+    };
+  }
+
+  finalScore(snap) {
+    const { X, O, D } = snap.scores;
+    const name = (tile) => Helpers.playerName(tile, snap.vsBot);
+    const wins = (count) => count + (count === 1 ? " WIN" : " WINS");
+
+    let verdict;
+    if (X === O) {
+      verdict = "THE MATCH IS A TIE!";
+    } else {
+      const leader = X > O ? "X" : "O";
+      if (!snap.myTile) verdict = name(leader) + " WON THE MATCH!";
+      else verdict = leader === snap.myTile ? "YOU WON THE MATCH!" : "YOU LOST THE MATCH.";
+    }
+
+    return [name("X") + ": " + wins(X), name("O") + ": " + wins(O), "DRAWS: " + D, verdict];
+  }
+
 
   render(target) {
     const parent = document.getElementById(target);
