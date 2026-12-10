@@ -5,8 +5,7 @@ A Super Mario-themed take on the classic Tic-Tac-Toe game, built with plain HTML
 ## Features
 
 - **2 Player:** create a game, share its key, and let another player join. Others can watch with the same key.
-- **Vs Bowser:** practice against a bot opponent that uses minimax with alpha-beta pruning.
-- **Dice roll for first move:** both players press ROLL, and the higher number goes first. Ties roll again.
+- **Vs Bowser:** practice against a bot opponent that uses minimax. Bowser sometimes plays a random move (see `BOT_MISTAKE_RATE`), so he can be beaten.- **Dice roll for first move:** both players press ROLL, and the higher number goes first. Ties roll again.
 - **Rematches:** play again with the same opponent, with a running scoreboard of wins, draws and losses.
 - **Sound effects:** synthesized with the Web Audio API, with a mute toggle that is remembered.
 - **Responsive layout:** works on phones, tablets and desktops, in portrait and landscape.
@@ -95,7 +94,7 @@ Settings live in `js/utils/config.js`.
 | `MISS_LIMIT` | Missed checks in a row before a game is considered gone |
 | `DICE_STEP_MS`, `DICE_SPIN_MS`, `DICE_END_MS` | Dice roll timing |
 | `BOT_DELAY_MS` | How long Bowser "thinks" before moving |
-| `BOT_MISTAKE_RATE` | Chance (0 to 1) that Bowser plays a random move. `0` means he never errs |
+| `BOT_MISTAKE_RATE` | Chance (0 to 1) that Bowser plays a random move. Default `0.3`, so he can be beaten. `0` means he never errs |
 | `KEY_LENGTH`, `KEY_PATTERN` | Game key generation and validation |
 
 ## Browser Support
