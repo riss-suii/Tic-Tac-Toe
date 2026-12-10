@@ -42,7 +42,6 @@ class App {
     this.lobby.onWatch((key) => this.enter("watch", key));
     this.lobby.onStartBot(() => this.startBot());
 
-    // Browsers only allow sound after a user gesture, so unlock on the first click/tap/key
     const unlock = () => this.audio.unlock();
     ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
 

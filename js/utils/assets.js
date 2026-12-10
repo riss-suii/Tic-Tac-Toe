@@ -54,7 +54,7 @@ export const Assets = {
   get mushroom() { return this.image("mushroom"); },
   get plant() { return this.image("plant"); },
   get coin() { return this.image("coin"); },
-  get question() { return this.image("question"); }, // fresh "?" block
+  get question() { return this.image("question"); }, 
 
   get mario() {
     return Svg.root("0 0 32 32", [

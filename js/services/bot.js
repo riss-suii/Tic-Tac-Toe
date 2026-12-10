@@ -1,7 +1,7 @@
 import { CONFIG } from "../utils/config.js";
 import { Helpers } from "../utils/helpers.js";
 
-export class BowserCPU {
+export class BowserBot {
   constructor(tile = "O") {
     this.me = tile;
     this.opponent = Helpers.otherTile(tile);

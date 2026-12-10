@@ -1,7 +1,7 @@
 import { CONFIG } from "../utils/config.js";
 import { Dice } from "../utils/dice.js";
 import { Helpers } from "../utils/helpers.js";
-import { BowserCPU } from "./cpu.js";
+import { BowserBot } from "./bot.js";
 
 const SESSION_KEY = "mario-ttt-session";
 const SESSION_MAX_AGE_MS = 30 * 60 * 1000;
@@ -13,7 +13,7 @@ export class GameSession {
     this.timer = null;
     this.botTimer = null;
     this.rollTimer = null;
-    this.cpu = new BowserCPU();
+    this.bot = new BowserBot();
     this.clear();
   }
 
@@ -378,7 +378,7 @@ export class GameSession {
     clearTimeout(this.botTimer);
     this.botTimer = setTimeout(() => {
       if (!this.vsBot || this.phase !== "playing" || round !== this.round) return;
-      this.board[this.cpu.pickMove(this.board)] = "O";
+      this.board[this.bot.pickMove(this.board)] = "O";
       this.checkResult();
       this.publish();
     }, CONFIG.BOT_DELAY_MS);

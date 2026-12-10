@@ -5,7 +5,7 @@ A Super Mario-themed take on the classic Tic-Tac-Toe game, built with plain HTML
 ## Features
 
 - **2 Player:** create a game, share its key, and let another player join. Others can watch with the same key.
-- **Vs Bowser:** practice against a CPU opponent that uses minimax with alpha-beta pruning.
+- **Vs Bowser:** practice against a bot opponent that uses minimax with alpha-beta pruning.
 - **Dice roll for first move:** both players press ROLL, and the higher number goes first. Ties roll again.
 - **Rematches:** play again with the same opponent, with a running scoreboard of wins, draws and losses.
 - **Sound effects:** synthesized with the Web Audio API, with a mute toggle that is remembered.
@@ -15,14 +15,13 @@ A Super Mario-themed take on the classic Tic-Tac-Toe game, built with plain HTML
 
 The game uses ES modules, so it has to be served over HTTP. Opening `index.html` directly from the file system will not work.
 
-```bash
-# from the project root
-python3 -m http.server 8000
-# or
-npx serve
-```
+# Start Payara Server 5
+asadmin start-domain
 
-Then open `http://localhost:8000`.
+# Deploy the application
+asadmin deploy <application-war-file>
+
+Then open http://localhost:8080/<application-context-root>.
 
 ## How to Play
 

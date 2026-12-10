@@ -68,7 +68,6 @@ export const Helpers = {
     return CONFIG.KEY_PATTERN.test(key);
   },
 
-  // Auto-generated key, skipping look-alike characters (0/O, 1/I)
   generateKey() {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let key = "";

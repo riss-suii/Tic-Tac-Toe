@@ -1,5 +1,3 @@
-// Sounds are synthesized with the Web Audio API.
-// Browsers keep audio locked until a user gesture, so call unlock() from an input handler.
 export class GameAudio {
   constructor() {
     this.storeKey = "marioTicTacToeMuted";
@@ -21,7 +19,6 @@ export class GameAudio {
     try {
       localStorage.setItem(this.storeKey, this.muted ? "1" : "0");
     } catch (e) {
-      // storage unavailable: mute still works for this visit
     }
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
   }
@@ -31,7 +28,6 @@ export class GameAudio {
     return this.muted;
   }
 
-  // Creates or resumes the AudioContext; safe to call repeatedly.
   unlock() {
     try {
       if (!this.ctx) {
@@ -49,7 +45,6 @@ export class GameAudio {
     }
   }
 
-  // `start` is an offset in seconds from now.
   tone({ freq, to = null, start = 0, duration = 0.12, type = "square", volume = 0.25 }) {
     if (this.muted || !this.unlock()) return;
     const t0 = this.ctx.currentTime + start;
