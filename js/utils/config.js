@@ -1,5 +1,5 @@
 export const CONFIG = {
-  USE_SERVER: true,
+  USE_SERVER: false,
   API_BASE: "/tictactoe/tictactoeserver",
 
   POLL_MS: 1000, // how often each tab checks the shared game for updates

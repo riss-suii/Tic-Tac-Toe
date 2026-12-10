@@ -48,6 +48,19 @@ class App {
 
     this.session.on("state", (snap) => this.showPage(snap.phase));
     window.addEventListener("pagehide", () => this.session.leaveSilently());
+
+    this.reconnect();
+  }
+
+  async reconnect() {
+    this.lobby.setBusy(true);
+    try {
+      const reconnected = await this.session.tryReconnect();
+      if (reconnected) this.lobby.setKey(this.session.key);
+    } catch (error) {
+    } finally {
+      this.lobby.setBusy(false);
+    }
   }
 
   showPage(phase) {

@@ -3,6 +3,11 @@ import { Dice } from "../utils/dice.js";
 import { Helpers } from "../utils/helpers.js";
 import { BowserCPU } from "./cpu.js";
 
+// Saved per tab (sessionStorage), so two tabs of the same browser never share
+// a session. It survives a refresh and reopening a closed tab (Ctrl+Shift+T).
+const SESSION_KEY = "mario-ttt-session";
+const SESSION_MAX_AGE_MS = 30 * 60 * 1000;
+
 export class GameSession {
   constructor(api) {
     this.api = api;
@@ -75,6 +80,7 @@ export class GameSession {
   }
 
   publish() {
+    this.saveSession();
     this.emit("state", this.snapshot());
   }
 
@@ -308,6 +314,7 @@ export class GameSession {
     clearTimeout(this.rollTimer);
     this.phase = "ended";
     this.endReason = reason;
+    this.clearSession();
     this.publish();
   }
 
@@ -400,18 +407,105 @@ export class GameSession {
     } catch (error) {
     }
 
+    this.clearSession();
     this.clear();
     this.publish();
   }
 
   leaveSilently() {
-    const isPlayer = this.role === "host" || this.role === "guest";
-    if (isPlayer && this.key && this.phase !== "lobby" && this.phase !== "ended") {
-      try {
-        const result = this.api.reset(this.key);
-        if (result && result.catch) result.catch(() => {});
-      } catch (error) {
+    // Close/refresh: huwag i-reset ang game, i-save lang para makapag-reconnect
+    this.saveSession();
+  }
+
+  saveSession() {
+    const online = ["host", "guest", "spectator"].includes(this.role);
+    if (!online || !this.key || this.phase === "lobby" || this.phase === "ended") return;
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify({
+        key: this.key,
+        role: this.role,
+        myTile: this.myTile,
+        phase: this.phase,
+        round: this.round,
+        scores: this.scores,
+        savedAt: Date.now()
+      }));
+    } catch (error) {
+    }
+  }
+
+  loadSession() {
+    try {
+      const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY));
+      if (!saved || Date.now() - saved.savedAt > SESSION_MAX_AGE_MS) {
+        this.clearSession();
+        return null;
       }
+      return saved;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  clearSession() {
+    try {
+      sessionStorage.removeItem(SESSION_KEY);
+    } catch (error) {
+    }
+  }
+
+  async tryReconnect() {
+    const saved = this.loadSession();
+    if (!saved) return false;
+
+    try {
+      const status = await this.api.check(saved.key);
+      if (!status.exists) {
+        this.clearSession();
+        return false;
+      }
+
+      if (saved.role === "spectator") {
+        return (await this.watch(saved.key)).ok;
+      }
+
+      this.clear();
+      this.key = saved.key;
+      this.role = saved.role;
+      this.myTile = saved.myTile;
+      this.round = saved.round;
+      this.scores = { ...saved.scores };
+
+      if (!status.started || saved.phase === "waiting") {
+        // Hindi pa nagsisimula o naghihintay ng rematch: balik sa waiting
+        this.phase = "waiting";
+        this.rematchRequested = saved.phase === "waiting" && saved.round > 0;
+        this.publish();
+        this.startPolling();
+        return true;
+      }
+
+      const board = await this.api.board(saved.key);
+
+      if (Helpers.isBoardEmpty(board) && saved.phase === "rolling") {
+        // Same seed (key#round), kaya pareho pa rin ang dice result
+        this.startRolling(board);
+      } else {
+        this.dice = Dice.decide(this.key + "#" + this.round);
+        this.first = this.dice.first;
+        this.board = board;
+        this.phase = "playing";
+        this.counted = saved.phase === "finished"; // para hindi madoble ang score
+        this.checkResult();
+        this.publish();
+      }
+
+      this.startPolling();
+      return true;
+    } catch (error) {
+      this.clearSession();
+      this.clear();
+      return false;
     }
   }
 }
