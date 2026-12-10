@@ -33,7 +33,7 @@ Then open http://localhost:8080/<application-context-root>.
 
 ## Multiplayer Modes
 
-**Server mode (default, `CONFIG.USE_SERVER = true`):** both players go through the instructor's servlet (`TicTacToeServer.war` on Payara), so they can use different browsers and devices.
+**Server mode** both players go through the instructor's servlet (`TicTacToeServer.war` on Payara), so they can use different browsers and devices.
 
 1. Deploy `TicTacToeServer.war` on Payara and start the domain.
 2. Copy this project folder into Payara's docroot (`payara/glassfish/domains/domain1/docroot/`) and open `http://localhost:8080/<folder>/index.html`. Serving the page from Payara keeps it on the same origin as the servlet, so the browser allows the requests.
@@ -47,8 +47,6 @@ The servlet only has `createGame`, `check`, `board`, `move` and `reset`, and `ch
 - `KEY_ready_<round>_x` / `_o` is set when that player presses ROLL. The dice roll only when both are set, and each player removes its own marker when the round ends.
 
 The suffixes are lowercase and game keys are always uppercase, so markers never clash with a real key.
-
-**Local mode (`USE_SERVER = false`):** games are stored in `localStorage`, so the second player must use another tab or window of the **same browser**.
 
 ## Project Structure
 
@@ -84,7 +82,7 @@ The suffixes are lowercase and game keys are always uppercase, so markers never 
 - **Modules:** every file exports a single class or object and imports what it needs. `index.html` loads only `js/main.js`.
 - **Components:** each UI component builds its own DOM and exposes a small API (`update`, `show`, `render`, ...).
 - **`GameSession`:** owns the game state and phases (`lobby`, `waiting`, `rolling`, `playing`, `finished`, `ended`) and emits `state` events that the pages render.
-- **`LocalApi` and `ServerApi`:** share the same interface, so the session doesn't care where games are stored.
+- **`ServerApi`:** handles all requests to the instructor's servlet, so the session never calls the server directly.
 
 ## Configuration
 
@@ -92,7 +90,6 @@ Settings live in `js/utils/config.js`.
 
 | Option | Description |
 | --- | --- |
-| `USE_SERVER` | Use the remote server instead of `localStorage` |
 | `API_BASE` | Base URL of the server |
 | `POLL_MS` | How often to check for game updates |
 | `MISS_LIMIT` | Missed checks in a row before a game is considered gone |
@@ -103,4 +100,4 @@ Settings live in `js/utils/config.js`.
 
 ## Browser Support
 
-Any modern browser with ES module, CSS container query and `localStorage` support.
+Any modern browser with ES module, CSS container query, `localStorage` and `sessionStorage` support.

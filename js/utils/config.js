@@ -1,5 +1,4 @@
 export const CONFIG = {
-  USE_SERVER: true,
   SERVER_APP: "TicTacToeServer", 
   SERVER_PORT: 8080,
   SERVER_URL: "",

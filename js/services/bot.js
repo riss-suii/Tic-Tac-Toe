@@ -49,7 +49,7 @@ export class BowserBot {
     if (!free.length) return -1;
 
     if (Math.random() < (CONFIG.BOT_MISTAKE_RATE || 0)) return this.randomOf(free);
-    if (free.length === 9) return this.randomOf([0, 2, 4, 6, 8]); // all opening moves are equal; vary them
+    if (free.length === 9) return this.randomOf([0, 2, 4, 6, 8]); 
 
     const work = [...board];
     let bestScore = -Infinity;

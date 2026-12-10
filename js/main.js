@@ -4,11 +4,9 @@ import { Toast } from "./components/toast.js";
 import { GamePage } from "./pages/game-page.js";
 import { LobbyPage } from "./pages/lobby-page.js";
 import { GameAudio } from "./services/audio.js";
-import { LocalApi } from "./services/localApi.js";
 import { ServerApi } from "./services/serverApi.js";
 import { GameSession } from "./services/session.js";
 import { Assets } from "./utils/assets.js";
-import { CONFIG } from "./utils/config.js";
 import { Helpers } from "./utils/helpers.js";
 
 class App {
@@ -17,7 +15,7 @@ class App {
     this.toast = new Toast();
     this.audio = new GameAudio();
     this.help = new HelpBlock(this.audio);
-    this.session = new GameSession(CONFIG.USE_SERVER ? new ServerApi() : new LocalApi());
+    this.session = new GameSession(new ServerApi());
     this.lobby = new LobbyPage();
     this.game = new GamePage(this.session, this.toast, this.audio);
 
