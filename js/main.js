@@ -40,15 +40,18 @@ class App {
     this.lobby.onWatch((key) => this.enter("watch", key));
     this.lobby.onStartBot(() => this.startBot());
 
+    // Sound can only start after a user gesture, so unlock it on the first click, tap or key
     const unlock = () => this.audio.unlock();
     ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
 
     this.session.on("state", (snap) => this.showPage(snap.phase));
+    // pagehide runs on refresh and on close: save the session and warn the opponent
     window.addEventListener("pagehide", () => this.session.leaveSilently());
 
     this.reconnect();
   }
 
+  // After a refresh, go straight back into the saved game
   async reconnect() {
     this.lobby.setBusy(true);
     try {

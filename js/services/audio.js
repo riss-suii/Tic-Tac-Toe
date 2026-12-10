@@ -28,6 +28,8 @@ export class GameAudio {
     return this.muted;
   }
 
+  // Browsers block sound until the user clicks or presses a key,
+  // so the audio context is created (or resumed) on the first interaction
   unlock() {
     try {
       if (!this.ctx) {
@@ -45,6 +47,7 @@ export class GameAudio {
     }
   }
 
+  // Every sound is generated in code: a short beep that can slide from freq to "to"
   tone({ freq, to = null, start = 0, duration = 0.12, type = "square", volume = 0.25 }) {
     if (this.muted || !this.unlock()) return;
     const t0 = this.ctx.currentTime + start;
@@ -55,6 +58,7 @@ export class GameAudio {
     osc.frequency.setValueAtTime(freq, t0);
     if (to) osc.frequency.exponentialRampToValueAtTime(to, t0 + duration);
 
+    // Fade in and out quickly to avoid clicking noises
     gain.gain.setValueAtTime(0.0001, t0);
     gain.gain.exponentialRampToValueAtTime(volume, t0 + 0.01);
     gain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
@@ -65,6 +69,7 @@ export class GameAudio {
     osc.stop(t0 + duration + 0.02);
   }
 
+  // A short burst of fading random noise
   noise({ start = 0, duration = 0.05, volume = 0.15 }) {
     if (this.muted || !this.unlock()) return;
     const t0 = this.ctx.currentTime + start;

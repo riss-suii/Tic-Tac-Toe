@@ -84,6 +84,7 @@ export class GameBoard {
     this.cellHandler = handler;
   }
 
+  // Only update cells that changed, so existing tokens don't replay their animation
   sync(gameboard, vsBot = false) {
     gameboard.forEach((tile, i) => {
       if (this.shown[i] === tile) return;
@@ -99,6 +100,7 @@ export class GameBoard {
     this.popCoin(index);
 
     setTimeout(() => {
+      // Skip if the cell changed again (e.g. a new round) during the bump animation
       if (this.shown[index] !== tile) return;
       cell.classList.add("used");
       this.blocks[index].replaceChildren(Assets.usedBlock);
@@ -140,6 +142,7 @@ export class GameBoard {
   shake(index) {
     const cell = this.cells[index];
     cell.classList.remove("nope");
+    // Reading offsetWidth forces the browser to restart the shake animation
     void cell.offsetWidth;
     cell.classList.add("nope");
     setTimeout(() => cell.classList.remove("nope"), 400);

@@ -1,6 +1,8 @@
 import { Assets } from "./assets.js";
 import { CONFIG } from "./config.js";
 
+// The 8 ways to win, as board indexes (0-8, left to right, top to bottom):
+// 3 rows, 3 columns and 2 diagonals
 const LINES = [
   [0, 1, 2], [3, 4, 5], [6, 7, 8],
   [0, 3, 6], [1, 4, 7], [2, 5, 8],
@@ -34,6 +36,8 @@ export const Helpers = {
     return null;
   },
 
+  // The turn comes from the board itself: whoever has fewer marks plays next.
+  // With equal marks, it is the turn of whoever went first.
   nextTurn(board, first = "X") {
     const x = board.filter((tile) => tile === "X").length;
     const o = board.filter((tile) => tile === "O").length;
@@ -42,6 +46,7 @@ export const Helpers = {
     return first;
   },
 
+  // Board index (0-8) -> column x and row y, the format the servlet's move expects
   toXY(index) {
     return { x: index % 3, y: Math.floor(index / 3) };
   },
@@ -69,6 +74,7 @@ export const Helpers = {
   },
 
   generateKey() {
+    // No I, O, 0 or 1, so a key can't be misread
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     let key = "";
     for (let i = 0; i < CONFIG.KEY_LENGTH; i++) {

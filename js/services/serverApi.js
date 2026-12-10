@@ -6,12 +6,21 @@ const REPLY = {
   TAKEN: "[TAKEN]"
 };
 
+// The servlet only has createGame, check, board, move and reset, and check only says
+// "true" once a room has 2 players. To know more, we use small "marker" rooms:
+// createGame twice fills a marker, and then check on it answers "true".
+//   KEY_owner            a game with this key exists (blocks CREATE, allows JOIN/WATCH)
+//   KEY_ready_<round>_x  player X pressed ROLL in that round (same for _o)
+//   KEY_left_x           player X closed the page (same for _o)
+// The suffixes are lowercase and game keys are always uppercase, so they never clash.
 export class ServerApi {
   constructor(base = ServerApi.defaultBase()) {
     this.base = base.replace(/\/$/, "");
     this.supportsReady = true;
   }
 
+  // Find the servlet on the same host as the page, so other devices that open
+  // the game by the PC's IP also reach the servlet on that IP
   static defaultBase() {
     if (CONFIG.SERVER_URL) return CONFIG.SERVER_URL;
     const path = "/" + CONFIG.SERVER_APP + "/tictactoeserver";
@@ -47,6 +56,7 @@ export class ServerApi {
     return (await this.call("check", { key })) === "true";
   }
 
+  // Two createGame calls fill a marker room, so check on it says "true"
   async setMarker(key) {
     await this.call("createGame", { key });
     await this.call("createGame", { key });
@@ -60,6 +70,7 @@ export class ServerApi {
     throw new Error("UNEXPECTED SERVER REPLY: " + reply);
   }
 
+  // A waiting room and no room both answer "false", so the owner marker tells them apart
   async check(key) {
     const started = await this.isFull(key);
     const exists = started || (await this.isFull(this.ownerKey(key)));
@@ -118,6 +129,7 @@ export class ServerApi {
     return this.isFull(this.leftKey(key, tile));
   }
 
+  // The board comes as "X::O::::::": each tile followed by ":", row by row
   async board(key) {
     const reply = await this.call("board", { key });
     if (reply === REPLY.NOT_STARTED) throw new Error("GAME NOT YET STARTED");

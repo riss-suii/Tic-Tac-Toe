@@ -161,6 +161,7 @@ export class LobbyPage {
     this.message.textContent = text;
     if (!text) return;
     this.keyInput.classList.remove("nope");
+    // Reading offsetWidth forces the browser to restart the shake animation
     void this.keyInput.offsetWidth;
     this.keyInput.classList.add("nope");
   }
