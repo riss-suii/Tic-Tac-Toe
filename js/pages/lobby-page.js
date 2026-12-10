@@ -86,10 +86,10 @@ export class LobbyPage {
     this.createButton.classList.add("btn", "green");
     this.createButton.textContent = "CREATE GAME";
     this.joinButton.type = "button";
-    this.joinButton.classList.add("btn");
+    this.joinButton.classList.add("btn", "gold");
     this.joinButton.textContent = "JOIN GAME";
     this.watchButton.type = "button";
-    this.watchButton.classList.add("btn", "gold");
+    this.watchButton.classList.add("btn", "red");
     this.watchButton.textContent = "WATCH GAME";
 
     this.message.classList.add("lobby-message");

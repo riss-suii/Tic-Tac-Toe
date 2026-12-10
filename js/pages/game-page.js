@@ -401,7 +401,7 @@ export class GamePage {
         icon: Assets.coin,
         tone: snap.endReason === "YOU_LEFT" ? "" : "bad",
         details: this.finalScore(snap),
-        buttons: [{ label: "BACK TO LOBBY", kind: "green", handler: () => this.session.backToLobby() }]
+        buttons: [{ label: "BACK TO LOBBY", kind: "gold", handler: () => this.session.backToLobby() }]
       }
     };
   }

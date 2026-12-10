@@ -158,6 +158,5 @@
 
 .modal .details p:last-child {
   margin-top: 6px;
-  color: var(--pipe, #00a800);
-  text-shadow: 0.15em 0.15em 0 var(--black);
+  color: var(--amber, #e45c10);
 }
