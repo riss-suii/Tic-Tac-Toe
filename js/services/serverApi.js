@@ -1,99 +1,104 @@
 import { CONFIG } from "../utils/config.js";
 
+const REPLY = {
+  NOT_STARTED: "[GAME NOT YET STARTED]",
+  ALREADY_STARTED: "[GAME ALREADY STARTED]",
+  TAKEN: "[TAKEN]"
+};
+
 export class ServerApi {
-  constructor(base = CONFIG.API_BASE) {
+  constructor(base = ServerApi.defaultBase()) {
     this.base = base.replace(/\/$/, "");
-    this.supportsReady = false; // the servlets have no "ready" action yet
+    this.supportsReady = true;
+  }
+
+  static defaultBase() {
+    if (CONFIG.SERVER_URL) return CONFIG.SERVER_URL;
+    const path = "/" + CONFIG.SERVER_APP + "/tictactoeserver";
+    const { protocol, hostname, port } = window.location;
+    if (port === String(CONFIG.SERVER_PORT)) return path; 
+    return protocol + "//" + (hostname || "localhost") + ":" + CONFIG.SERVER_PORT + path;
   }
 
   async call(action, params) {
-    const query = new URLSearchParams(params).toString();
-    const response = await fetch(this.base + "/" + action + "?" + query, { cache: "no-store" });
-    const text = (await response.text()).trim();
-    return { status: response.status, ok: response.ok, text, json: this.parse(text) };
-  }
-
-  parse(text) {
+    let response;
     try {
-      return JSON.parse(text);
-    } catch (e) {
-      return undefined;
+      response = await fetch(this.base + "/" + action + "?" + new URLSearchParams(params), { cache: "no-store" });
+    } catch (error) {
+      throw new Error("CANNOT REACH THE GAME SERVER. IS PAYARA RUNNING?");
     }
+    if (!response.ok) throw new Error("SERVER ERROR " + response.status + " ON " + action.toUpperCase());
+    return (await response.text()).trim();
   }
 
-  // Reads a yes/no from JSON ({"exists":true}), a bare true/false, or plain text.
-  flag(reply, name) {
-    const data = reply.json;
-    if (data && typeof data === "object" && !Array.isArray(data)) {
-      if (name in data) return this.truthy(data[name]);
-    }
-    if (typeof data === "boolean") return data;
-    const text = reply.text.toLowerCase();
-    if (/\b(not|no|false|doesn'?t|does not|n\/a)\b/.test(text)) return false;
-    return /\b(true|yes|exists?|started|ok)\b/.test(text);
+  ownerKey(key) {
+    return key + "_owner";
   }
 
-  truthy(value) {
-    return value === true || String(value).toLowerCase() === "true";
+  readyKey(key, round, tile) {
+    return key + "_ready_" + round + "_" + tile.toLowerCase();
+  }
+
+  async isFull(key) {
+    return (await this.call("check", { key })) === "true";
+  }
+
+  async setMarker(key) {
+    await this.call("createGame", { key });
+    await this.call("createGame", { key });
   }
 
   async createGame(key) {
     const reply = await this.call("createGame", { key });
-    if (!reply.ok) throw new Error("createGame failed (" + reply.status + ")");
-    return { ok: true };
+    if (reply === "X") await this.setMarker(this.ownerKey(key));
+    if (reply === "X" || reply === "O") return { ok: true, tile: reply };
+    if (reply === REPLY.ALREADY_STARTED) return { ok: false, full: true };
+    throw new Error("UNEXPECTED SERVER REPLY: " + reply);
   }
 
-  async ready() {
-    return {};
+  async check(key) {
+    const started = await this.isFull(key);
+    const exists = started || (await this.isFull(this.ownerKey(key)));
+    return { exists, started, ready: {} };
+  }
+
+  async ready(key, tile, round) {
+    await this.setMarker(this.readyKey(key, round, tile));
+    return this.readyState(key, round);
+  }
+
+  async readyState(key, round) {
+    const [x, o] = await Promise.all([
+      this.isFull(this.readyKey(key, round, "X")),
+      this.isFull(this.readyKey(key, round, "O"))
+    ]);
+    return { X: x, O: o };
+  }
+
+  async clearReady(key, round, tile) {
+    await this.call("reset", { key: this.readyKey(key, round, tile) });
   }
 
   async move(key, tile, y, x) {
     const reply = await this.call("move", { key, tile, y, x });
-    if (!reply.ok) throw new Error("move failed (" + reply.status + ")");
+    if (reply === REPLY.TAKEN) throw new Error("BLOCK ALREADY TAKEN");
     return { ok: true };
   }
 
   async reset(key) {
-    const reply = await this.call("reset", { key });
-    if (!reply.ok && reply.status !== 404) throw new Error("reset failed (" + reply.status + ")");
+    await this.call("reset", { key });
+    await this.call("reset", { key: this.ownerKey(key) });
     return { ok: true };
-  }
-
-  async check(key) {
-    const reply = await this.call("check", { key });
-    if (reply.status === 404) return { exists: false, started: false, ready: {} };
-    if (!reply.ok) throw new Error("check failed (" + reply.status + ")");
-
-    const data = reply.json;
-    if (data && typeof data === "object" && !Array.isArray(data) && ("exists" in data || "started" in data)) {
-      const started = this.truthy(data.started);
-      return { exists: "exists" in data ? this.truthy(data.exists) : true, started, ready: data.ready || {} };
-    }
-    // Plain text such as "started", "waiting", "not found"
-    const text = reply.text.toLowerCase();
-    if (/not\s*(found|exist)|no game|doesn'?t exist|false/.test(text) && !/started/.test(text)) {
-      return { exists: false, started: false, ready: {} };
-    }
-    const started = /\bstarted\b|\bfull\b|\bready\b|2 players/.test(text) && !/not\s*started|waiting/.test(text);
-    return { exists: true, started, ready: {} };
   }
 
   async board(key) {
     const reply = await this.call("board", { key });
-    if (!reply.ok) throw new Error("board failed (" + reply.status + ")");
-
-    let data = reply.json;
-    if (data && !Array.isArray(data) && Array.isArray(data.board)) data = data.board;
-    if (typeof data === "string") data = data.split("");
-    if (data === undefined) data = reply.text.replace(/[\s,\[\]"']/g, "").split("");
-    if (Array.isArray(data) && data.length === 3 && Array.isArray(data[0])) data = data.flat();
-
-    if (!Array.isArray(data) || data.length !== 9) throw new Error("Unexpected board format: " + reply.text);
-    return data.map((cell) => this.tile(cell));
-  }
-
-  tile(cell) {
-    const value = String(cell == null ? "" : cell).trim().toUpperCase();
-    return value === "X" || value === "O" ? value : null;
+    if (reply === REPLY.NOT_STARTED) throw new Error("GAME NOT YET STARTED");
+    const cells = reply.split(":").slice(0, 9);
+    if (cells.length !== 9) throw new Error("UNEXPECTED BOARD FROM SERVER: " + reply);
+    return cells.map((cell) => {
+      const tile = cell.trim().toUpperCase();
+      return tile === "X" || tile === "O" ? tile : null;
+    });
   }
 }

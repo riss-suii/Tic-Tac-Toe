@@ -4,7 +4,7 @@ export class LocalApi {
   constructor() {
     this.storeKey = "marioTicTacToeLocalGames";
     this.maxAgeMs = 30 * 60 * 1000;
-    this.supportsReady = true; // can sync "both players pressed ROLL"
+    this.supportsReady = true; 
   }
 
   read() {
@@ -32,17 +32,20 @@ export class LocalApi {
   async createGame(key) {
     const games = this.read();
     const game = games[key];
+    let tile;
     if (!game) {
       games[key] = { players: 1, started: false, board: Helpers.emptyBoard(), updatedAt: Date.now() };
+      tile = "X";
     } else if (game.players === 1) {
       game.players = 2;
       game.started = true;
       game.updatedAt = Date.now();
+      tile = "O";
     } else {
-      throw new Error("Game is full");
+      return { ok: false, full: true };
     }
     this.write(games);
-    return { ok: true };
+    return { ok: true, tile };
   }
 
   async ready(key, tile) {
@@ -63,7 +66,7 @@ export class LocalApi {
     if (game.board[index]) throw new Error("Block already taken");
     const mine = game.board.filter((t) => t === tile).length;
     const theirs = game.board.filter((t) => t && t !== tile).length;
-    if (mine > theirs) throw new Error("Not your turn"); // marks must alternate
+    if (mine > theirs) throw new Error("Not your turn"); 
     game.board[index] = tile;
     game.updatedAt = Date.now();
     this.write(games);
@@ -72,9 +75,10 @@ export class LocalApi {
 
   async reset(key) {
     const games = this.read();
+    const existed = Boolean(games[key]);
     delete games[key];
     this.write(games);
-    return { ok: true };
+    return { ok: true, existed };
   }
 
   async check(key) {

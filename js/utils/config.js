@@ -1,6 +1,8 @@
 export const CONFIG = {
-  USE_SERVER: false,
-  API_BASE: "/tictactoe/tictactoeserver",
+  USE_SERVER: true,
+  SERVER_APP: "TicTacToeServer", 
+  SERVER_PORT: 8080,
+  SERVER_URL: "",
 
   POLL_MS: 1000, // how often each tab checks the shared game for updates
   MISS_LIMIT: 3, // missed checks in a row before we decide the game is gone

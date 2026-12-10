@@ -34,9 +34,22 @@ Then open `http://localhost:8000`.
 
 ## Multiplayer Modes
 
-By default the game runs entirely in the browser (`CONFIG.USE_SERVER = false` in `js/utils/config.js`). Games are stored in `localStorage`, so the second player must use another tab or window of the **same browser**.
+**Server mode (default, `CONFIG.USE_SERVER = true`):** both players go through the instructor's servlet (`TicTacToeServer.war` on Payara), so they can use different browsers and devices.
 
-To play across devices, set `USE_SERVER` to `true`. `API_BASE` defaults to `/tictactoe/tictactoeserver`, which matches the project's servlet at `http://localhost:8080/tictactoe/tictactoeserver/`, so serve the page from the same origin. The server needs to provide these endpoints, which receive their parameters as a query string: `createGame`, `check`, `board`, `move` and `reset`. The server API has no `ready` endpoint, so the dice roll starts as soon as one player presses ROLL.
+1. Deploy `TicTacToeServer.war` on Payara and start the domain.
+2. Copy this project folder into Payara's docroot (`payara/glassfish/domains/domain1/docroot/`) and open `http://localhost:8080/<folder>/index.html`. Serving the page from Payara keeps it on the same origin as the servlet, so the browser allows the requests.
+3. On another device on the same Wi-Fi, open `http://<this PC's IP>:8080/<folder>/index.html`. Allow port 8080 through the firewall.
+
+The servlet is found at `http://<page host>:8080/TicTacToeServer/tictactoeserver`. Change `SERVER_APP` in `js/utils/config.js` if the `.war` has a different name, or set `SERVER_URL` to a full address.
+
+The servlet only has `createGame`, `check`, `board`, `move` and `reset`, and `check` only answers `true` once a room has two players. To get the rest, `ServerApi` uses small marker rooms that it fills with two `createGame` calls:
+
+- `KEY_owner` is set when a game is created. CREATE GAME refuses a key that has it, so a used key can only be joined or watched.
+- `KEY_ready_<round>_x` / `_o` is set when that player presses ROLL. The dice roll only when both are set, and each player removes its own marker when the round ends.
+
+The suffixes are lowercase and game keys are always uppercase, so markers never clash with a real key.
+
+**Local mode (`USE_SERVER = false`):** games are stored in `localStorage`, so the second player must use another tab or window of the **same browser**.
 
 ## Project Structure
 

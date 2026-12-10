@@ -3,8 +3,6 @@ import { Dice } from "../utils/dice.js";
 import { Helpers } from "../utils/helpers.js";
 import { BowserCPU } from "./cpu.js";
 
-// Saved per tab (sessionStorage), so two tabs of the same browser never share
-// a session. It survives a refresh and reopening a closed tab (Ctrl+Shift+T).
 const SESSION_KEY = "mario-ttt-session";
 const SESSION_MAX_AGE_MS = 30 * 60 * 1000;
 
@@ -87,16 +85,27 @@ export class GameSession {
   async host(key) {
     const status = await this.api.check(key);
     if (status.exists) return { ok: false, reason: "KEY_IN_USE" };
-    await this.api.createGame(key);
+    const created = await this.api.createGame(key);
+    if (!created.ok) return { ok: false, reason: "KEY_IN_USE" };
+    if (created.tile !== "X") {
+      await this.api.reset(key);
+      await this.api.createGame(key);
+      return { ok: false, reason: "KEY_IN_USE" };
+    }
     this.begin(key, "host", "X");
     return { ok: true };
   }
 
   async join(key) {
     const status = await this.api.check(key);
-    if (!status.exists) return { ok: false, reason: "NOT_FOUND" };
     if (status.started) return { ok: false, reason: "FULL" };
-    await this.api.createGame(key);
+    if (!status.exists) return { ok: false, reason: "NOT_FOUND" };
+    const created = await this.api.createGame(key);
+    if (!created.ok) return { ok: false, reason: "FULL" };
+    if (created.tile === "X") {
+      await this.api.reset(key).catch(() => {});
+      return { ok: false, reason: "NOT_FOUND" };
+    }
     this.begin(key, "guest", "O");
     return { ok: true };
   }
@@ -156,14 +165,18 @@ export class GameSession {
         this.handleMissing();
         return;
       }
-      this.missCount = 0;
-
       if (!status.started) {
         this.handleNotStarted();
         return;
       }
+      this.missCount = 0;
 
-      if (this.phase === "rolling" && this.role !== "spectator") this.applyReady(status.ready);
+      if (this.phase === "rolling" && this.role !== "spectator") {
+        const round = this.round;
+        const ready = this.api.readyState ? await this.api.readyState(key, round) : status.ready;
+        if (key !== this.key || round !== this.round || this.phase !== "rolling") return;
+        this.applyReady(ready);
+      }
 
       const board = await this.api.board(key);
       if (key !== this.key || this.locked || this.phase === "lobby" || this.phase === "ended") return;
@@ -183,6 +196,10 @@ export class GameSession {
   }
 
   handleNotStarted() {
+    if (this.phase === "playing" || this.phase === "rolling") {
+      this.handleMissing();
+      return;
+    }
     if (this.phase === "finished" && !this.rematchRequested && !this.rematchInvite) {
       this.rematchInvite = true;
       this.publish();
@@ -253,12 +270,11 @@ export class GameSession {
   async rollDice() {
     if (this.phase !== "rolling" || this.rollPressed) return;
     this.rollPressed = true;
-    // Bowser is always ready; a server without a "ready" endpoint can't sync both presses
     if (this.vsBot || !this.api.supportsReady) return this.beginRoll();
     this.publish();
 
     try {
-      this.applyReady(await this.api.ready(this.key, this.myTile));
+      this.applyReady(await this.api.ready(this.key, this.myTile, this.round));
     } catch (error) {
       this.rollPressed = false;
       this.publish();
@@ -301,12 +317,18 @@ export class GameSession {
 
   finishRound(winner, line) {
     this.phase = "finished";
+    this.clearReady();
     this.result = { winner, line, draw: !winner };
     if (!this.counted) {
       this.counted = true;
       if (winner) this.scores[winner]++;
       else this.scores.D++;
     }
+  }
+
+  clearReady() {
+    if (this.vsBot || !this.myTile || !this.key || !this.api.clearReady) return;
+    this.api.clearReady(this.key, this.round, this.myTile).catch(() => {});
   }
 
   end(reason) {
@@ -376,7 +398,7 @@ export class GameSession {
 
     try {
       const status = await this.api.check(this.key);
-      if (status.exists && !status.started) {
+      if (!status.started) {
         await this.api.createGame(this.key);
       } else {
         await this.api.reset(this.key);
@@ -403,7 +425,10 @@ export class GameSession {
     this.stopPolling();
 
     try {
-      if (isPlayer && key && !alreadyOver) await this.api.reset(key);
+      if (isPlayer && key && !alreadyOver) {
+        this.clearReady();
+        await this.api.reset(key);
+      }
     } catch (error) {
     }
 
@@ -413,7 +438,6 @@ export class GameSession {
   }
 
   leaveSilently() {
-    // Close/refresh: huwag i-reset ang game, i-save lang para makapag-reconnect
     this.saveSession();
   }
 
@@ -460,7 +484,7 @@ export class GameSession {
 
     try {
       const status = await this.api.check(saved.key);
-      if (!status.exists) {
+      if (!status.exists || (!status.started && saved.phase !== "waiting")) {
         this.clearSession();
         return false;
       }
@@ -477,7 +501,6 @@ export class GameSession {
       this.scores = { ...saved.scores };
 
       if (!status.started || saved.phase === "waiting") {
-        // Hindi pa nagsisimula o naghihintay ng rematch: balik sa waiting
         this.phase = "waiting";
         this.rematchRequested = saved.phase === "waiting" && saved.round > 0;
         this.publish();
@@ -488,14 +511,13 @@ export class GameSession {
       const board = await this.api.board(saved.key);
 
       if (Helpers.isBoardEmpty(board) && saved.phase === "rolling") {
-        // Same seed (key#round), kaya pareho pa rin ang dice result
         this.startRolling(board);
       } else {
         this.dice = Dice.decide(this.key + "#" + this.round);
         this.first = this.dice.first;
         this.board = board;
         this.phase = "playing";
-        this.counted = saved.phase === "finished"; // para hindi madoble ang score
+        this.counted = saved.phase === "finished"; 
         this.checkResult();
         this.publish();
       }
