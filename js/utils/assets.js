@@ -56,6 +56,7 @@ export const Assets = {
   get coin() { return this.image("coin"); },
   get question() { return this.image("question"); }, 
 
+  // Mario's cap (O online)
   get mario() {
     return Svg.root("0 0 32 32", [
       Svg.path("M6 22V16C6 9 11 5 17 5S27 9 27 16V22Z", "#181818"),

@@ -6,13 +6,6 @@ const REPLY = {
   TAKEN: "[TAKEN]"
 };
 
-// The servlet only has createGame, check, board, move and reset, and check only says
-// "true" once a room has 2 players. To know more, we use small "marker" rooms:
-// createGame twice fills a marker, and then check on it answers "true".
-//   KEY_owner            a game with this key exists (blocks CREATE, allows JOIN/WATCH)
-//   KEY_ready_<round>_x  player X pressed ROLL in that round (same for _o)
-//   KEY_left_x           player X closed the page (same for _o)
-// The suffixes are lowercase and game keys are always uppercase, so they never clash.
 export class ServerApi {
   constructor(base = ServerApi.defaultBase()) {
     this.base = base.replace(/\/$/, "");
