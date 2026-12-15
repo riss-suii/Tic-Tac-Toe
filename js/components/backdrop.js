@@ -8,8 +8,6 @@ export class Backdrop {
   }
 
   initializeElements() {
-    this.imagePath = "";
-
     this.world = document.createElement("div");
     this.clouds = [
       document.createElement("div"),
@@ -26,6 +24,12 @@ export class Backdrop {
       document.createElement("div")
     ];
     this.ground = document.createElement("div");
+    // A few pipes standing in the scenery (decoration only)
+    this.pipes = [0, 1, 2].map(() => {
+      const pipe = document.createElement("span");
+      pipe.append(document.createElement("span"), document.createElement("span"));
+      return pipe;
+    });
 
     this.plants = [document.createElement("span"), document.createElement("span")];
     this.mushrooms = [document.createElement("span"), document.createElement("span")];
@@ -40,6 +44,11 @@ export class Backdrop {
     this.hills.forEach((hill, i) => hill.classList.add("hill", "h" + (i + 1)));
     this.bushes.forEach((bush, i) => bush.classList.add("bush", "b" + (i + 1)));
     this.ground.classList.add("ground");
+    this.pipes.forEach((pipe, i) => {
+      pipe.classList.add("bd-pipe", "q" + (i + 1));
+      pipe.children[0].classList.add("lip");
+      pipe.children[1].classList.add("body");
+    });
 
     this.plants.forEach((plant, i) => {
       plant.classList.add("prop", "plant", "p" + (i + 1));
@@ -49,15 +58,10 @@ export class Backdrop {
       mushroom.classList.add("prop", "shroom", "m" + (i + 1));
       mushroom.replaceChildren(Assets.mushroom);
     });
-
-    if (this.imagePath) {
-      this.world.classList.add("has-image");
-      this.world.style.backgroundImage = "url('" + this.imagePath + "')";
-    }
   }
 
   appendElements() {
-    this.world.append(...this.clouds, ...this.hills, ...this.bushes, ...this.plants, ...this.mushrooms, this.ground);
+    this.world.append(...this.clouds, ...this.hills, ...this.bushes, ...this.pipes, ...this.plants, ...this.mushrooms, this.ground);
   }
 
   render(target) {

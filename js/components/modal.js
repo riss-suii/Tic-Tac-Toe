@@ -75,13 +75,4 @@ export class Modal {
   hide() {
     this.overlay.classList.remove("show");
   }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if (parent) {
-      parent.append(this.overlay);
-    } else {
-      console.error("Target element not found");
-    }
-  }
 }

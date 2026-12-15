@@ -97,7 +97,7 @@ export class HelpBlock {
     HelpBlock.STEPS.forEach((step, i) => this.list.append(this.buildStep(step, i)));
   }
 
-  buildStep({ title, lines, chips }, index) {
+  buildStep({ title, lines }, index) {
     const item = document.createElement("li");
     const head = document.createElement("div");
     const number = document.createElement("span");
@@ -125,21 +125,6 @@ export class HelpBlock {
         list.append(line);
       });
       item.append(list);
-    }
-
-    if (chips) {
-      const row = document.createElement("div");
-      row.classList.add("howto-chips");
-      chips.forEach(({ icon, label }) => {
-        const chip = document.createElement("span");
-        const picture = document.createElement("span");
-        picture.classList.add("chip-icon");
-        picture.replaceChildren(Assets[icon]);
-        chip.classList.add("howto-chip");
-        chip.append(picture, label);
-        row.append(chip);
-      });
-      item.append(row);
     }
     return item;
   }

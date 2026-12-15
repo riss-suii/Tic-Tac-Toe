@@ -18,16 +18,6 @@
   pointer-events: none;
 }
 
-.world.has-image {
-  background-size: cover;
-  background-position: center bottom;
-  background-repeat: no-repeat;
-}
-
-.world.has-image > * {
-  display: none;
-}
-
 .cloud {
   position: absolute;
   width: 96px;
@@ -179,4 +169,54 @@
 
 .shroom.m2 {
   left: 63%;
+}
+
+/* A few pipes standing in the scenery, in front of the hills and behind the game */
+.bd-pipe {
+  --w: clamp(36px, 6vw, 72px);
+  --h: clamp(46px, 11vh, 120px);
+  position: absolute;
+  bottom: calc(var(--ground-height) - 4px);
+  width: var(--w);
+  z-index: 1;
+}
+
+.bd-pipe .lip,
+.bd-pipe .body {
+  display: block;
+  border: 4px solid var(--black);
+}
+
+.bd-pipe .lip {
+  height: clamp(16px, calc(var(--h) * 0.24), 28px);
+  margin: 0 -6px;
+  background: linear-gradient(90deg, var(--lime) 0 18%, var(--pipe) 18% 80%, #006800 80%);
+}
+
+.bd-pipe .body {
+  height: var(--h);
+  border-top: 0;
+  background: linear-gradient(90deg, var(--lime) 0 14%, var(--pipe) 14% 78%, #006800 78%);
+}
+
+.bd-pipe.q1 {
+  left: 12%;
+}
+
+.bd-pipe.q2 {
+  --w: clamp(32px, 5.2vw, 62px);
+  --h: clamp(30px, 7vh, 76px);
+  right: 14%;
+}
+
+.bd-pipe.q3 {
+  --w: clamp(30px, 4.6vw, 56px);
+  --h: clamp(60px, 15vh, 150px);
+  left: 77%;
+}
+
+@media (max-width: 640px) {
+  .bd-pipe.q3 {
+    display: none;
+  }
 }

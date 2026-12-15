@@ -54,9 +54,9 @@ export const Assets = {
   get mushroom() { return this.image("mushroom"); },
   get plant() { return this.image("plant"); },
   get coin() { return this.image("coin"); },
-  get question() { return this.image("question"); }, 
+  get question() { return this.image("question"); },
 
-  // Mario's cap (O online)
+  // Mario's cap (X)
   get mario() {
     return Svg.root("0 0 32 32", [
       Svg.path("M6 22V16C6 9 11 5 17 5S27 9 27 16V22Z", "#181818"),
@@ -70,7 +70,7 @@ export const Assets = {
     ]);
   },
 
-  // Luigi's cap (O online)
+  // Luigi's cap (O when playing online)
   get luigi() {
     return Svg.root("0 0 32 32", [
       Svg.path("M6 22V16C6 9 11 5 17 5S27 9 27 16V22Z", "#181818"),
@@ -84,7 +84,7 @@ export const Assets = {
     ]);
   },
 
-  // Bowser's spiked shell (O against the bot)
+  // Bowser's spiked shell (O when playing against the bot)
   get bowser() {
     return Svg.root("0 0 32 32", [
       Svg.path("M3 24C3 14 9 9 16 9S29 14 29 24Z", "#181818"),

@@ -32,13 +32,4 @@ export class RoomInfo {
     this.keyLabel.textContent = vsBot ? "PRACTICE" : "KEY: " + key;
     this.roleLabel.textContent = roles[role] || "";
   }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if(parent) {
-        parent.append(this.container);
-    } else {
-        console.error("Target element not found");
-    }
-  }
 }

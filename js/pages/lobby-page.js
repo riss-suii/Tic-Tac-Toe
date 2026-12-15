@@ -104,7 +104,7 @@ export class LobbyPage {
   }
 
   appendElements() {
-    this.shell.append(this.title.heading, this.card);
+    this.shell.append(this.title.container, this.card);
     this.card.append(this.modeLabel, this.modeRow, this.twoPlayerGroup, this.botGroup);
 
     this.modeRow.append(this.twoPlayerButton, this.botModeButton);

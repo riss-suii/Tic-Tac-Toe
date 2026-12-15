@@ -47,13 +47,4 @@ export class Controls {
     this.muteButton.textContent = muted ? "SOUND: OFF" : "SOUND: ON";
     this.muteButton.setAttribute("aria-pressed", String(muted));
   }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if (parent) {
-      parent.append(this.container);
-    } else {
-      console.error("Target element not found");
-    }
-  }
 }

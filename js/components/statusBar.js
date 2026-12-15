@@ -33,13 +33,4 @@ export class StatusBar {
   setMessage(message) {
     this.text.textContent = message;
   }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if (parent) {
-      parent.append(this.container);
-    } else {
-      console.error("Target element not found");
-    }
-  }
 }

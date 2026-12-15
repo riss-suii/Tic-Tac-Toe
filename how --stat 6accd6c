@@ -1,0 +1,30 @@
+* [33ma931f98[m[33m ([m[1;31morigin/main[m[33m)[m Revert "Update with current changes"
+* [33m824ea1b[m Update with current changes
+* [33m6accd6c[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m)[m chore: cleanup unnecessary comments
+* [33m61284b8[m feat: make Bowser beatable, simplify bot, bundle pixel font locally
+* [33m37f7b77[m style: update final score popup colors
+* [33m2560a52[m docs: add necessary comments
+* [33m4664ece[m refactor: remove LocalApi and use the server only
+* [33maa0e54a[m feat: require key on create, notify on disconnect, show final score
+* [33m1b5a1b3[m chore: cleanup unnecessary files
+* [33m7b881de[m refactor: clean up naming and comments
+* [33mc4170ed[m fix: address server integration issues
+* [33md46d586[m fix: handle page reload properly
+* [33m9a7106b[m docs: move README to project root
+* [33m83455d4[m docs: update README file
+* [33m7d4b94f[m refactor: migrate JavaScript modules from CommonJS to ES modules
+* [33mb7d1964[m[33m ([m[1;31morigin/old-main-history[m[33m)[m feat: add audio and rolling dice feature
+* [33m9c22150[m fix: resolve VS Bowser game mode issues
+* [33m0353bce[m refactor: update status bar icon and clean up comments
+* [33m68ac343[m feat: add in-game help feature
+* [33m1fc7b88[m fix: adjust game key placement
+* [33m3cfad54[m feat: add VS Bowser game mode
+* [33m3fdc342[m feat: add ServerApi integration with Payara servlets
+* [33m4ed5d30[m refactor: clean up code comments
+* [33m3356b7d[m fix: improve responsive layout across screen sizes
+* [33m75362e6[m feat: implement playable game page with LocalApi integration
+* [33mbbc6d4c[m refactor: improve variable naming
+* [33me962d9f[m feat: add JS components for RoomInfo, Scoreboard, StatusBar, Gameboard, Controls, Modal, and Toast
+* [33m9f8feb3[m feat: add styles for RoomInfo, Scoreboard, StatusBar, Gameboard, Controls, Modal, Popup, and Toast in components.css
+* [33m0676daa[m refactor: remove ES module imports and exports
+* [33m79d5a4b[m fix: resolve key generation issue

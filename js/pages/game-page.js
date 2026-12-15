@@ -7,7 +7,6 @@ import { Scoreboard } from "../components/scoreboard.js";
 import { StatusBar } from "../components/statusBar.js";
 import { Title } from "../components/title.js";
 import { Assets } from "../utils/assets.js";
-import { CONFIG } from "../utils/config.js";
 import { Helpers } from "../utils/helpers.js";
 
 export class GamePage {
@@ -53,7 +52,7 @@ export class GamePage {
 
   appendElements() {
     this.shell.append(
-      this.title.heading,
+      this.title.container,
       this.room.container,
       this.scoreboard.container,
       this.status.container,
@@ -124,11 +123,9 @@ export class GamePage {
 
   // Redraw everything from the latest snapshot (runs on every session change)
   update(snap) {
-    // The opponent was disconnected and is back now
-    if (this.lastSnap && this.lastSnap.oppAway && !snap.oppAway && snap.phase !== "ended" && snap.phase !== "lobby") {
-      this.toast.show(Helpers.playerName(Helpers.otherTile(snap.myTile)) + " IS BACK!");
-    }
     this.lastSnap = snap;
+    // The finished popup waits a moment after each round; start that wait over for the next one
+    if (snap.phase !== "finished") this.finishedRound = -1;
 
     this.room.update(snap);
     this.controls.setRole(snap.role);
@@ -178,15 +175,8 @@ export class GamePage {
         }
       });
     }
-    if (!snap.rollStarted) {
-      const opponent = Helpers.playerName(Helpers.otherTile(snap.myTile), snap.vsBot);
-      this.diceRoll.setMessage(this.rollPrompt(snap, opponent));
-      this.diceRoll.setReady(snap.myTile, snap.rollPressed);
-      this.diceRoll.setReady(Helpers.otherTile(snap.myTile), snap.oppReady);
-      this.diceRoll.setButtonEnabled(!snap.rollPressed);
-    }
     // Play the animation once per round, even though update runs many times
-    if (snap.rollStarted && !this.rollPlayed) {
+    if (snap.rollPressed && !this.rollPlayed) {
       this.rollPlayed = true;
       this.diceRoll.play({
         dice: snap.dice,
@@ -197,12 +187,6 @@ export class GamePage {
         onDone: () => this.audio.start()
       });
     }
-  }
-
-  rollPrompt(snap, opponent) {
-    if (snap.rollPressed) return "WAITING FOR " + opponent + " TO PRESS ROLL...";
-    if (snap.oppReady) return opponent + " IS READY! PRESS ROLL!";
-    return "BOTH PLAYERS PRESS ROLL TO START!";
   }
 
   renderBoard(snap) {
@@ -260,7 +244,6 @@ export class GamePage {
     if (snap.phase === "lobby") return null;
     if (snap.phase === "ended") return this.endedPopup(snap);
     if (this.confirmingExit) return this.confirmPopup(snap);
-    if (snap.oppAway) return this.awayPopup(snap);
     if (snap.phase === "waiting") return this.waitingPopup(snap);
     if (snap.phase === "finished") return this.finishedPopup(snap);
     return null;
@@ -302,7 +285,9 @@ export class GamePage {
     if (this.finishedRound !== snap.round) {
       this.finishedRound = snap.round;
       this.finishedReady = false;
+      const round = snap.round;
       setTimeout(() => {
+        if (this.finishedRound !== round) return; // the game moved on while we waited
         this.finishedReady = true;
         this.renderModal(this.lastSnap);
       }, 1100);
@@ -371,26 +356,14 @@ export class GamePage {
     };
   }
 
-  awayPopup(snap) {
-    const opponent = Helpers.playerName(Helpers.otherTile(snap.myTile));
-    const seconds = Math.round(CONFIG.AWAY_LIMIT_MS / 1000);
-    return {
-      key: "away",
-      config: {
-        title: opponent + " DISCONNECTED",
-        text: opponent + " CLOSED THE GAME.",
-        icon: Assets.coin,
-        tone: "bad",
-        buttons: [{ label: "LEAVE GAME", handler: () => this.leave() }]
-      }
-    };
-  }
-
   endedPopup(snap) {
     const reasons = {
       YOU_LEFT: ["FINAL SCORE", "YOU LEFT THE GAME."],
       OPPONENT_LEFT: ["OPPONENT LEFT", "YOUR OPPONENT LEFT, SO THE GAME HAS ENDED."],
-      GAME_ENDED: ["GAME ENDED", "THE PLAYERS HAVE LEFT THIS GAME."]
+      GAME_ENDED: ["GAME ENDED", "THE PLAYERS HAVE LEFT THIS GAME."],
+      SESSION_CLEARED: ["SESSION CLEARED", "THIS GAME'S SESSION WAS CLEARED FROM THE BROWSER, SO THE GAME HAS ENDED."],
+      TAB_CLOSED: ["TAB CLOSED", "ANOTHER TAB OF THIS GAME WAS CLOSED, SO THE GAME HAS ENDED."],
+      OTHER_TAB_ENDED: ["GAME ENDED", "THE GAME WAS ENDED FROM ANOTHER TAB."]
     };
     const [title, text] = reasons[snap.endReason] || reasons.GAME_ENDED;
     return {
@@ -399,7 +372,7 @@ export class GamePage {
         title,
         text,
         icon: Assets.coin,
-        tone: snap.endReason === "YOU_LEFT" ? "" : "bad",
+        tone: snap.endReason === "YOU_LEFT" || snap.endReason === "OTHER_TAB_ENDED" ? "" : "bad",
         details: this.finalScore(snap),
         buttons: [{ label: "BACK TO LOBBY", kind: "gold", handler: () => this.session.backToLobby() }]
       }
@@ -423,7 +396,6 @@ export class GamePage {
 
     return [name("X") + ": " + wins(X), name("O") + ": " + wins(O), "DRAWS: " + D, verdict];
   }
-
 
   render(target) {
     const parent = document.getElementById(target);

@@ -14,12 +14,6 @@ export class GameBoard {
 
     this.stage = document.createElement("section");
 
-    this.pipeLeft = document.createElement("div");
-    this.pipeLeftLip = document.createElement("div");
-    this.pipeLeftBody = document.createElement("div");
-    this.pipeRight = document.createElement("div");
-    this.pipeRightLip = document.createElement("div");
-    this.pipeRightBody = document.createElement("div");
 
     this.frame = document.createElement("div");
     this.grid = document.createElement("div");
@@ -39,12 +33,6 @@ export class GameBoard {
     this.stage.classList.add("stage");
     this.stage.setAttribute("aria-label", "Game board");
 
-    [this.pipeLeft, this.pipeRight].forEach((pipe) => {
-      pipe.classList.add("pipe");
-      pipe.setAttribute("aria-hidden", "true");
-    });
-    [this.pipeLeftLip, this.pipeRightLip].forEach((lip) => lip.classList.add("lip"));
-    [this.pipeLeftBody, this.pipeRightBody].forEach((body) => body.classList.add("body"));
 
     this.frame.classList.add("frame");
     this.grid.id = "gameboard-grid";
@@ -68,10 +56,8 @@ export class GameBoard {
   }
 
   appendElements() {
-    this.stage.append(this.pipeLeft, this.frame, this.pipeRight);
+    this.stage.append(this.frame);
 
-    this.pipeLeft.append(this.pipeLeftLip, this.pipeLeftBody);
-    this.pipeRight.append(this.pipeRightLip, this.pipeRightBody);
 
     this.frame.append(this.grid);
     this.cells.forEach((cell, i) => {
@@ -146,14 +132,5 @@ export class GameBoard {
     void cell.offsetWidth;
     cell.classList.add("nope");
     setTimeout(() => cell.classList.remove("nope"), 400);
-  }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if (parent) {
-      parent.append(this.stage);
-    } else {
-      console.error("Target element not found");
-    }
   }
 }

@@ -26,10 +26,9 @@ export class DiceRoll {
       const icon = document.createElement("span");
       const name = document.createElement("span");
       const die = document.createElement("div");
-      const ready = document.createElement("span");
       const pips = [];
       for (let i = 0; i < 9; i++) pips.push(document.createElement("i"));
-      this.players[tile] = { box, icon, name, die, ready, pips };
+      this.players[tile] = { box, icon, name, die, pips };
     });
   }
 
@@ -55,7 +54,6 @@ export class DiceRoll {
       player.box.classList.add("dice-player");
       player.icon.classList.add("dice-icon");
       player.die.classList.add("die");
-      player.ready.classList.add("dice-ready");
     });
   }
 
@@ -66,7 +64,7 @@ export class DiceRoll {
 
     Object.values(this.players).forEach((player) => {
       this.row.append(player.box);
-      player.box.append(player.icon, player.name, player.die, player.ready);
+      player.box.append(player.icon, player.name, player.die);
       player.die.append(...player.pips);
     });
   }
@@ -126,9 +124,7 @@ export class DiceRoll {
       player.die.classList.add("blank");
       player.die.setAttribute("aria-label", "Not rolled yet");
     });
-    this.setReady("X", false);
-    this.setReady("O", false);
-    this.message.textContent = "BOTH PLAYERS PRESS ROLL TO START!";
+    this.message.textContent = "PRESS ROLL TO SEE WHO GOES FIRST!";
     this.rollButton.hidden = false;
     this.rollButton.disabled = false;
     this.rollButton.onclick = () => {
@@ -139,30 +135,12 @@ export class DiceRoll {
     this.rollButton.focus();
   }
 
-  setMessage(text) {
-    this.message.textContent = text;
-  }
-
-  setReady(tile, isReady) {
-    const badge = this.players[tile].ready;
-    badge.hidden = false;
-    badge.textContent = isReady ? "READY!" : "WAITING...";
-    badge.classList.toggle("on", Boolean(isReady));
-  }
-
-  setButtonEnabled(enabled) {
-    this.rollButton.disabled = !enabled;
-  }
-
   play({ dice, vsBot, me, onSpin, onSettle, onDone }) {
     this.hide();
     this.overlay.classList.add("show");
     this.labelPlayers(vsBot, me);
     this.rollButton.hidden = true;
-    Object.values(this.players).forEach((player) => {
-      player.die.classList.remove("blank");
-      player.ready.hidden = true;
-    });
+    Object.values(this.players).forEach((player) => player.die.classList.remove("blank"));
 
     // Schedule every roll: each one spins, then settles on its faces.
     // Ties roll again; the last roll shows who goes first.
@@ -200,14 +178,5 @@ export class DiceRoll {
     this.timers = [];
     clearInterval(this.spinTimer);
     this.overlay.classList.remove("show");
-  }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if (parent) {
-      parent.append(this.overlay);
-    } else {
-      console.error("Target element not found");
-    }
   }
 }

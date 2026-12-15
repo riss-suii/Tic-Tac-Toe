@@ -15,6 +15,7 @@ class App {
     this.toast = new Toast();
     this.audio = new GameAudio();
     this.help = new HelpBlock(this.audio);
+    this.entering = false; // a create / join / watch request is in progress
     this.session = new GameSession(new ServerApi());
     this.lobby = new LobbyPage();
     this.game = new GamePage(this.session, this.toast, this.audio);
@@ -22,7 +23,8 @@ class App {
     this.messages = {
       KEY_IN_USE: "THAT KEY IS ALREADY IN USE. JOIN IT, OR PICK ANOTHER KEY.",
       NOT_FOUND: "NO GAME FOUND WITH THAT KEY. ASK THE HOST FOR THE KEY.",
-      FULL: "THAT GAME ALREADY HAS 2 PLAYERS. TRY WATCH INSTEAD."
+      FULL: "THAT GAME ALREADY HAS 2 PLAYERS. TRY WATCH INSTEAD.",
+      NOT_RUNNING: "THAT GAME HASN'T STARTED YET. WATCH IT ONCE BOTH PLAYERS ARE IN."
     };
   }
 
@@ -45,8 +47,16 @@ class App {
     ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
 
     this.session.on("state", (snap) => this.showPage(snap.phase));
-    // pagehide runs on refresh and on close: save the session and warn the opponent
+    // pagehide runs on refresh and on close: save the session and warn the other tabs of this player
     window.addEventListener("pagehide", () => this.session.leaveSilently());
+    // Back from the browser's back/forward cache: the page did not reload, so pick the game up again
+    window.addEventListener("pageshow", (event) => {
+      if (event.persisted) this.session.resume();
+    });
+    // Coming back to a tab: check right away instead of waiting for the next tick
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) this.session.tick();
+    });
 
     this.reconnect();
   }
@@ -76,6 +86,9 @@ class App {
   }
 
   async enter(kind, rawKey) {
+    // The Enter key in the key field ignores the disabled buttons, so a second press would
+    // send the same request twice (and the second one would say the key is already in use)
+    if (this.entering) return;
     const key = Helpers.normalizeKey(rawKey);
     if (!key) {
       this.lobby.showMessage(kind === "host" ? "ENTER A GAME KEY, OR PRESS AUTO TO MAKE ONE." : "ENTER THE GAME KEY.");
@@ -87,6 +100,7 @@ class App {
       return;
     }
 
+    this.entering = true;
     this.lobby.setKey(key);
     this.lobby.showMessage("");
     this.lobby.setBusy(true);
@@ -99,6 +113,7 @@ class App {
     } catch (error) {
       this.lobby.showMessage("SOMETHING WENT WRONG: " + error.message);
     } finally {
+      this.entering = false;
       this.lobby.setBusy(false);
     }
   }
@@ -106,4 +121,4 @@ class App {
 
 document.addEventListener("DOMContentLoaded", () => {
   new App().start();
-});
+});

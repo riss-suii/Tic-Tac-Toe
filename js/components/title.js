@@ -6,6 +6,7 @@ export class Title {
   }
 
   initializeElements() {
+    this.container = document.createElement("header");
     this.heading = document.createElement("h1");
     this.superText = document.createElement("span");
     this.marioText = document.createElement("span");
@@ -14,6 +15,7 @@ export class Title {
   }
 
   setAttributes() {
+    this.container.classList.add("masthead");
     this.superText.classList.add("r");
     this.superText.textContent = "Super"
     this.marioText.classList.add("g");
@@ -24,14 +26,6 @@ export class Title {
 
   appendElements() {
     this.heading.append(this.superText, " ", this.marioText, this.lineBreak, this.gameText);
-  }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if (parent) {
-      parent.append(this.heading);
-    } else {
-      console.error("Target element not found")
-    }
+    this.container.append(this.heading);
   }
 }

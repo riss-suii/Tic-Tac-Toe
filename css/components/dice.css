@@ -90,13 +90,3 @@
     transform: rotate(0) translateY(0);
   }
 }
-
-.dice-ready {
-  min-height: 1em;
-  font-size: 0.5rem;
-  color: var(--amber);
-}
-
-.dice-ready.on {
-  color: var(--pipe);
-}

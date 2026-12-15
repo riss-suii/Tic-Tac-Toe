@@ -82,13 +82,4 @@ export class Scoreboard {
     this.panelX.classList.toggle("active", turn === "X");
     this.panelO.classList.toggle("active", turn === "O");
   }
-
-  render(target) {
-    const parent = document.getElementById(target);
-    if (parent) {
-      parent.append(this.container);
-    } else {
-      console.error("Target element not found");
-    }
-  }
 }
