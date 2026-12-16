@@ -175,8 +175,14 @@ export class GamePage {
         }
       });
     }
+    // In a 2-player game, pressed ROLL only means "ready": the animation starts
+    // for both players together once the opponent has pressed ROLL too.
+    if (snap.rollPressed && !snap.rollStarted && !snap.vsBot && snap.role !== "spectator") {
+      const opponent = Helpers.playerName(Helpers.otherTile(snap.myTile), snap.vsBot);
+      this.diceRoll.waiting("YOU ROLLED! WAITING FOR " + opponent + "...");
+    }
     // Play the animation once per round, even though update runs many times
-    if (snap.rollPressed && !this.rollPlayed) {
+    if (snap.rollStarted && !this.rollPlayed) {
       this.rollPlayed = true;
       this.diceRoll.play({
         dice: snap.dice,

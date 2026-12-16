@@ -19,7 +19,8 @@ export class GameSession {
     this.listeners = {};
     this.ticker = new Ticker(CONFIG.POLL_MS, () => this.tick());
     this.botTimer = null;
-    this.rollTimer = null;
+    this.rollTimer = null; // finishes the roll animation phase
+    this.rollStartTimer = null; // starts it (after the synced GO delay)
     this.bot = new BowserBot();
     this.clear();
     this.listenToTabs();
@@ -34,10 +35,12 @@ export class GameSession {
     this.lastTick = 0;
     clearTimeout(this.botTimer);
     clearTimeout(this.rollTimer);
+    clearTimeout(this.rollStartTimer);
     this.vsBot = false;
     this.first = "X";
     this.dice = null;
     this.rollPressed = false;
+    this.rollStarted = false; // true once the animation may start (synced in 2-player games)
     this.key = "";
     this.role = null;
     this.myTile = null;
@@ -76,13 +79,15 @@ export class GameSession {
       first: this.first,
       dice: this.dice,
       rollPressed: this.rollPressed,
+      rollStarted: this.rollStarted,
       result: this.result,
       scores: { ...this.scores },
       round: this.round,
       rematchRequested: this.rematchRequested,
       rematchInvite: this.rematchInvite,
       endReason: this.endReason,
-      vsBot: this.vsBot
+      vsBot: this.vsBot,
+      pending: this.locked // true while a move is on its way to the server
     };
   }
 
@@ -236,6 +241,7 @@ export class GameSession {
     const key = this.key;
     this.ticker.stop();
     clearTimeout(this.rollTimer);
+    clearTimeout(this.rollStartTimer);
     this.tabs.send({ type: "ended", seat: this.seat(), reason });
     try {
       await this.api.reset(key);
@@ -398,18 +404,58 @@ export class GameSession {
     this.board = board;
     this.phase = "rolling";
     this.rollPressed = false;
+    this.rollStarted = false;
     clearTimeout(this.rollTimer);
+    clearTimeout(this.rollStartTimer);
     this.publish();
   }
 
-  // Press ROLL: show the dice. The result is already the same for both players, so each
-  // player rolls on their own screen and no server request is needed.
-  rollDice() {
+  // Press ROLL. The dice faces are the same for both players (shared seed), and in a
+  // 2-player game the animation is synced too: this player tells the server, waits
+  // until the opponent has pressed as well, then both screens start the animation
+  // together after the server's short delay. Against Bowser there is nobody to sync
+  // with, and a server without the roll endpoint (the course servlet) just rolls
+  // locally right away, as before.
+  async rollDice() {
     if (this.phase !== "rolling" || this.rollPressed) return;
     this.rollPressed = true;
     this.publish();
+
+    if (this.vsBot || this.role === "spectator") return this.playRoll(0);
+
+    const key = this.key;
+    const dice = this.dice;
+    const deadline = Date.now() + CONFIG.ROLL_SYNC_TIMEOUT_MS;
+    try {
+      for (;;) {
+        const reply = await this.api.roll(key, this.myTile);
+        if (!this.stillRolling(key, dice)) return;
+        if (reply.go) return this.playRoll(reply.delayMs);
+        if (Date.now() >= deadline) return this.playRoll(0); // opponent never pressed: roll anyway
+        await new Promise((resolve) => setTimeout(resolve, CONFIG.ROLL_SYNC_POLL_MS));
+      }
+    } catch (error) {
+      if (this.stillRolling(key, dice)) this.playRoll(0);
+    }
+  }
+
+  stillRolling(key, dice) {
+    return this.phase === "rolling" && this.key === key && this.dice === dice;
+  }
+
+  // Start the animation after the delay (0 = right away) and move to "playing"
+  // once it has run its course. Both players share the dice, hence the duration.
+  playRoll(delayMs) {
     clearTimeout(this.rollTimer);
-    this.rollTimer = setTimeout(() => this.finishRolling(), Dice.durationMs(this.dice));
+    clearTimeout(this.rollStartTimer);
+    const begin = () => {
+      if (this.phase !== "rolling") return;
+      this.rollStarted = true;
+      this.publish();
+    };
+    if (delayMs > 0) this.rollStartTimer = setTimeout(begin, delayMs);
+    else begin();
+    this.rollTimer = setTimeout(() => this.finishRolling(), delayMs + Dice.durationMs(this.dice));
   }
 
   finishRolling() {
@@ -446,6 +492,7 @@ export class GameSession {
     if (wasPlayer && tellOthers) this.tabs.send({ type: "ended", seat: this.seat(), reason });
     this.stopPolling();
     clearTimeout(this.rollTimer);
+    clearTimeout(this.rollStartTimer);
     this.phase = "ended";
     this.endReason = reason;
     this.clearSession();
@@ -475,6 +522,7 @@ export class GameSession {
 
     try {
       await this.api.move(this.key, this.myTile, y, x);
+      this.locked = false; // confirmed, so it can be recorded
       this.checkResult();
       this.publish();
       return { ok: true };

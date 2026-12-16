@@ -35,6 +35,7 @@ export class LobbyPage {
     this.botGroup = document.createElement("div");
     this.botHint = document.createElement("p");
     this.startBotButton = document.createElement("button");
+    this.historyButton = document.createElement("button");
   }
 
   setAttributes() {
@@ -101,11 +102,15 @@ export class LobbyPage {
     this.startBotButton.type = "button";
     this.startBotButton.classList.add("btn", "green");
     this.startBotButton.textContent = "START GAME";
+
+    this.historyButton.type = "button";
+    this.historyButton.classList.add("btn", "gold");
+    this.historyButton.textContent = "HISTORY";
   }
 
   appendElements() {
     this.shell.append(this.title.container, this.card);
-    this.card.append(this.modeLabel, this.modeRow, this.twoPlayerGroup, this.botGroup);
+    this.card.append(this.modeLabel, this.modeRow, this.twoPlayerGroup, this.botGroup, this.historyButton);
 
     this.modeRow.append(this.twoPlayerButton, this.botModeButton);
 
@@ -145,6 +150,10 @@ export class LobbyPage {
 
   onWatch(handler) {
     this.watchButton.addEventListener("click", () => handler(this.getKey()));
+  }
+
+  onHistory(handler) {
+    this.historyButton.addEventListener("click", handler);
   }
 
   onStartBot(handler){

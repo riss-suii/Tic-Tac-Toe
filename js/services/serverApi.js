@@ -1,36 +1,24 @@
 import { CONFIG } from "../utils/config.js";
 
-// Replies of the servlet that the game has to recognise
 const REPLY = {
   NOT_STARTED: "[GAME NOT YET STARTED]",
   ALREADY_STARTED: "[GAME ALREADY STARTED]",
   TAKEN: "[TAKEN]"
 };
 
-// The only endpoints the game uses (all GET, under <base>/):
-//   createGame?key                      "X" for the first player, "O" for the second
-//   move?key&tile&y&x                   add a move
-//   reset?key                           remove the game
-//   check?key                           "true" once the game has both players
-//   board?key                           the board, e.g. "X::O::::::"
 export class ServerApi {
   constructor(base = ServerApi.defaultBase()) {
     this.base = base.replace(/\/$/, "");
   }
 
-  // The servlet lives on the same host as the page, so other devices that open
-  // the game by the PC's IP also reach the servlet on that IP
   static defaultBase() {
     if (CONFIG.SERVER_URL) return CONFIG.SERVER_URL;
-    const path = "/" + CONFIG.SERVER_APP + "/tictactoeserver";
+    if (window.location.pathname.split("/")[1] === "tictactoeserver") return CONFIG.MULTIPLAYER_PATH;
     const { protocol, hostname, port } = window.location;
-    if (port === String(CONFIG.SERVER_PORT)) return path;
-    return protocol + "//" + (hostname || "localhost") + ":" + CONFIG.SERVER_PORT + path;
+    if (port === String(CONFIG.SERVER_PORT)) return CONFIG.MULTIPLAYER_PATH;
+    return protocol + "//" + (hostname || "localhost") + ":" + CONFIG.SERVER_PORT + CONFIG.MULTIPLAYER_PATH;
   }
 
-  // A request that hangs is cut off after REQUEST_TIMEOUT_MS, so one lost reply can't
-  // block the polling for good. With ignoreStatus, an error status is not a failure
-  // (some servlets answer one for an unknown key); only a dead network still throws.
   async call(action, params, ignoreStatus = false) {
     let response;
     try {
@@ -48,7 +36,6 @@ export class ServerApi {
     return (await response.text()).trim();
   }
 
-  // Take a seat in the game: the first caller creates it and gets X, the second one gets O
   async createGame(key) {
     const reply = await this.call("createGame", { key });
     if (reply === "X" || reply === "O") return { ok: true, tile: reply };
@@ -56,12 +43,10 @@ export class ServerApi {
     throw new Error("UNEXPECTED SERVER REPLY: " + reply);
   }
 
-  // true once both players are in. A waiting game and no game both answer false.
   async check(key) {
     return (await this.call("check", { key })) === "true";
   }
 
-  // The board comes as "X::O::::::": each tile followed by ":", row by row
   async board(key) {
     const reply = await this.call("board", { key });
     if (reply === REPLY.NOT_STARTED) throw new Error("GAME NOT YET STARTED");
@@ -78,7 +63,16 @@ export class ServerApi {
     if (reply === REPLY.TAKEN) throw new Error("BLOCK ALREADY TAKEN");
   }
 
-  // Removing a game that doesn't exist is not an error
+  async roll(key, tile) {
+    const reply = await this.call("roll", { key, tile });
+    if (reply === "WAIT") return { go: false };
+    if (reply.startsWith("GO:")) {
+      const delayMs = parseInt(reply.slice(3), 10);
+      if (Number.isFinite(delayMs)) return { go: true, delayMs: Math.max(0, delayMs) };
+    }
+    throw new Error("UNEXPECTED SERVER REPLY: " + reply);
+  }
+
   async reset(key) {
     await this.call("reset", { key }, true);
   }

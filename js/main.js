@@ -1,9 +1,12 @@
 import { Backdrop } from "./components/backdrop.js";
 import { HelpBlock } from "./components/helpBlock.js";
+import { HistoryPanel } from "./components/historyPanel.js";
 import { Toast } from "./components/toast.js";
 import { GamePage } from "./pages/game-page.js";
 import { LobbyPage } from "./pages/lobby-page.js";
 import { GameAudio } from "./services/audio.js";
+import { HistoryApi } from "./services/historyApi.js";
+import { MoveRecorder } from "./services/recorder.js";
 import { ServerApi } from "./services/serverApi.js";
 import { GameSession } from "./services/session.js";
 import { Assets } from "./utils/assets.js";
@@ -18,6 +21,9 @@ class App {
     this.entering = false; // a create / join / watch request is in progress
     this.session = new GameSession(new ServerApi());
     this.lobby = new LobbyPage();
+    const historyApi = new HistoryApi();
+    this.history = new HistoryPanel(historyApi);
+    this.recorder = new MoveRecorder(historyApi, () => this.toast.show("MOVE NOT SAVED TO HISTORY"));
     this.game = new GamePage(this.session, this.toast, this.audio);
 
     this.messages = {
@@ -35,18 +41,23 @@ class App {
     this.game.render("app");
     this.toast.render("app");
     this.help.render("app");
+    this.history.render("app");
     this.showPage("lobby");
 
     this.lobby.onCreate((key) => this.enter("host", key));
     this.lobby.onJoin((key) => this.enter("join", key));
     this.lobby.onWatch((key) => this.enter("watch", key));
     this.lobby.onStartBot(() => this.startBot());
+    this.lobby.onHistory(() => this.history.show());
 
     // Sound can only start after a user gesture, so unlock it on the first click, tap or key
     const unlock = () => this.audio.unlock();
     ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
 
-    this.session.on("state", (snap) => this.showPage(snap.phase));
+    this.session.on("state", (snap) => {
+      this.showPage(snap.phase);
+      this.recorder.observe(snap);
+    });
     // pagehide runs on refresh and on close: save the session and warn the other tabs of this player
     window.addEventListener("pagehide", () => this.session.leaveSilently());
     // Back from the browser's back/forward cache: the page did not reload, so pick the game up again

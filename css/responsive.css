@@ -67,9 +67,6 @@
 
 /* Squarish or small two-column windows: tighten the side panel so it always fits */
 @media (min-aspect-ratio: 9/10) and (min-width: 480px) and (max-height: 760px) {
-  #game-page > .room {
-    display: none;
-  }
   #game-page > .hud .panel small {
     display: none;
   }
@@ -129,9 +126,6 @@
     padding: 6px 3px;
   }
   .panel small {
-    display: none;
-  }
-  #game-page > .room {
     display: none;
   }
   .status {
@@ -215,9 +209,6 @@
   }
   .howto-step {
     padding: 8px 10px 10px;
-  }
-  #game-page > .room {
-    display: none;
   }
   .panel small {
     display: none;

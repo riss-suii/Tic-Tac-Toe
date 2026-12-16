@@ -135,6 +135,13 @@ export class DiceRoll {
     this.rollButton.focus();
   }
 
+  // After this player pressed ROLL in a 2-player game: the animation starts for
+  // both players together, once the opponent has pressed ROLL too.
+  waiting(message) {
+    this.message.textContent = message;
+    this.rollButton.hidden = true;
+  }
+
   play({ dice, vsBot, me, onSpin, onSettle, onDone }) {
     this.hide();
     this.overlay.classList.add("show");
