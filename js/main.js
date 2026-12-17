@@ -19,6 +19,7 @@ class App {
     this.audio = new GameAudio();
     this.help = new HelpBlock(this.audio);
     this.entering = false;
+    this.historyOpen = false;
     this.session = new GameSession(new ServerApi());
     this.lobby = new LobbyPage();
     const historyApi = new HistoryApi();
@@ -49,7 +50,11 @@ class App {
     this.lobby.onJoin((key) => this.enter("join", key));
     this.lobby.onWatch((key) => this.enter("watch", key));
     this.lobby.onStartBot(() => this.startBot());
-    this.lobby.onHistory(() => this.history.show());
+    this.lobby.onHistory(() => this.openHistory());
+    this.history.onExit(() => {
+      this.historyOpen = false;
+      this.showPage(this.session.phase);
+    });
 
     const unlock = () => this.audio.unlock();
     ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
@@ -80,10 +85,22 @@ class App {
     }
   }
 
+  openHistory() {
+    this.historyOpen = true;
+    this.showPage(this.session.phase);
+    this.history.show();
+  }
+
   showPage(phase) {
-    const inLobby = phase === "lobby";
+    if (phase !== "lobby" && this.historyOpen) {
+      this.historyOpen = false;
+      this.history.hide();
+    }
+    const historyOpen = this.historyOpen;
+    const inLobby = phase === "lobby" && !historyOpen;
     this.lobby.shell.hidden = !inLobby;
-    this.game.shell.hidden = inLobby;
+    this.game.shell.hidden = phase === "lobby" || historyOpen;
+    this.history.setVisible(historyOpen);
   }
 
   startBot() {

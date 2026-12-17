@@ -1,3 +1,17 @@
+.history-shell {
+  justify-content: flex-start;
+}
+
+.history-card {
+  flex: 1;
+  min-height: 0;
+  max-width: 560px;
+}
+
+.history-card .actions {
+  flex: none;
+}
+
 .history-body {
   flex: 1;
   min-height: 0;
@@ -10,6 +24,23 @@
   text-align: center;
   font-size: 0.65rem;
   line-height: 1.8;
+}
+
+.replay-modal {
+  z-index: 30;
+}
+
+.replay-card {
+  max-width: 480px;
+}
+
+.replay-body {
+  align-items: center;
+  justify-content: center;
+}
+
+.replay-status {
+  min-height: 7.2em;
 }
 
 .history-game {
@@ -41,11 +72,8 @@
   --stripe: #f8b800;
 }
 
-/* Every line stands on its own: a matchup, a result, a score, a date. */
 .history-line,
-.history-date,
-.history-move-line,
-.history-move-date {
+.history-date {
   display: block;
 }
 
@@ -78,24 +106,8 @@
   margin-bottom: 6px;
 }
 
-.history-moves {
-  margin: 8px 0 10px;
-}
-
-.history-move {
-  padding: 4px 0;
-  border-top: 2px solid rgba(0, 0, 0, 0.15);
-}
-
-.history-move:first-child {
-  border-top: none;
-}
-
-.history-move-date {
-  opacity: 0.75;
-}
-
 .history-replay {
+  margin-top: 10px;
   font-size: 0.6rem;
 }
 
@@ -107,5 +119,5 @@
 }
 
 .stage.history-stage > * {
-  --grid: max(150px, min(260px, 100vw - 140px, 100 * var(--vh) - 340px));
+  --grid: max(150px, min(260px, 100vw - 140px, 100 * var(--vh) - 390px));
 }

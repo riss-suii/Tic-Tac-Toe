@@ -1,4 +1,37 @@
 import { CONFIG } from "../utils/config.js";
+import { Helpers } from "../utils/helpers.js";
+
+function toHistory(gameid, moves) {
+  const board = Helpers.emptyBoard();
+  moves.forEach((move) => (board[move.location] = move.symbol));
+  const win = Helpers.checkWin(board);
+  const draw = !win && Helpers.isFull(board);
+  const nameOf = (symbol) => moves.find((move) => move.symbol === symbol)?.playerName;
+  const players = ["X", "O"]
+    .filter(nameOf)
+    .map((symbol) => ({ symbol, playerName: nameOf(symbol), wins: win?.tile === symbol ? 1 : 0 }));
+  const startedAt = moves[0].datesave;
+  const endedAt = moves[moves.length - 1].datesave;
+  const round = { round: 1, moves, startedAt, endedAt, draw, winnerName: win && nameOf(win.tile), winLine: win?.line };
+  return { gameid, players, rounds: [round], roundCount: 1, draws: draw ? 1 : 0, startedAt, endedAt };
+}
+
+function toSummary(history) {
+  const [x, o] = ["X", "O"].map((symbol) => history.players.find((player) => player.symbol === symbol));
+  const winner = history.players.find((player) => player.wins);
+  return {
+    gameid: history.gameid,
+    nameX: x?.playerName,
+    nameO: o?.playerName,
+    outcome: winner ? winner.symbol : history.draws ? "DRAW" : null,
+    roundCount: history.roundCount,
+    xWins: x?.wins,
+    oWins: o?.wins,
+    draws: history.draws,
+    startedAt: history.startedAt,
+    endedAt: history.endedAt
+  };
+}
 
 export class HistoryApi {
   constructor(base = HistoryApi.defaultBase()) {
@@ -36,14 +69,14 @@ export class HistoryApi {
     return (await response.json()).list;
   }
 
-  playerGames(playerid) {
-    return this.list("/players/" + playerid + "/games");
+  async playerGames(playerid) {
+    const games = await this.list("/players/" + playerid + "/games");
+    const histories = await Promise.all(games.map((game) => this.gameHistory(game.gameid)));
+    return histories.filter(Boolean).map(toSummary);
   }
 
   async gameHistory(gameid) {
-    const response = await this.request("/games/" + gameid);
-    if (response.status === 404) return null;
-    if (!response.ok) throw new Error("History failed: " + response.status);
-    return response.json();
+    const moves = await this.list("/games/" + gameid);
+    return moves.length ? toHistory(gameid, moves) : null;
   }
 }
