@@ -109,7 +109,7 @@ export class GamePage {
 
   async playAgain() {
     const result = await this.session.playAgain();
-    if (!result.ok) this.toast.show("COULDN'T START A REMATCH. TRY AGAIN.", "error");
+    if (!result.ok && result.reason === "NETWORK") this.toast.show("COULDN'T START A REMATCH. TRY AGAIN.", "error");
   }
 
   async copyKey(key) {
@@ -219,7 +219,12 @@ export class GamePage {
       return winner === snap.myTile ? "YOU WIN!" : "YOU LOSE!";
     }
 
-    if (snap.phase === "ended") return snap.endReason === "OPPONENT_LEFT" ? "OPPONENT LEFT THE GAME" : "GAME ENDED";
+    if (snap.phase === "ended") {
+      if (snap.endReason === "OPPONENT_LEFT") return "OPPONENT LEFT THE GAME";
+      if (snap.endReason === "OPPONENT_DISCONNECTED") return "OPPONENT DISCONNECTED";
+      if (snap.endReason === "DISCONNECTED") return "YOU WERE DISCONNECTED";
+      return "GAME ENDED";
+    }
     return "";
   }
 
@@ -356,6 +361,8 @@ export class GamePage {
     const reasons = {
       YOU_LEFT: ["FINAL SCORE", "YOU LEFT THE GAME."],
       OPPONENT_LEFT: ["OPPONENT LEFT", "YOUR OPPONENT LEFT, SO THE GAME HAS ENDED."],
+      OPPONENT_DISCONNECTED: ["OPPONENT DISCONNECTED", "YOUR OPPONENT DISCONNECTED, SO THE GAME HAS ENDED."],
+      DISCONNECTED: ["DISCONNECTED", "YOU WERE DISCONNECTED FROM THE GAME, SO IT HAS ENDED. YOU CAN'T REJOIN THIS GAME."],
       GAME_ENDED: ["GAME ENDED", "THE PLAYERS HAVE LEFT THIS GAME."],
       SESSION_CLEARED: ["SESSION CLEARED", "THIS GAME'S SESSION WAS CLEARED FROM THE BROWSER, SO THE GAME HAS ENDED."],
       TAB_CLOSED: ["TAB CLOSED", "ANOTHER TAB OF THIS GAME WAS CLOSED, SO THE GAME HAS ENDED."],

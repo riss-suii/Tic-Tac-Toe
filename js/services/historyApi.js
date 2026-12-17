@@ -40,7 +40,10 @@ export class HistoryApi {
     return this.list("/players/" + playerid + "/games");
   }
 
-  gameMoves(gameid) {
-    return this.list("/games/" + gameid);
+  async gameHistory(gameid) {
+    const response = await this.request("/games/" + gameid);
+    if (response.status === 404) return null;
+    if (!response.ok) throw new Error("History failed: " + response.status);
+    return response.json();
   }
 }

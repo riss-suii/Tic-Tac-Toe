@@ -54,6 +54,19 @@ export class HistoryPanel {
     document.getElementById(target).append(this.overlay);
   }
 
+  span(className, text) {
+    const el = document.createElement("span");
+    el.classList.add(className);
+    el.textContent = text;
+    return el;
+  }
+
+  // A date always gets a line of its own, so it is never split across lines.
+  dateLine(label, date) {
+    if (!date) return null;
+    return this.span("history-date", label + date);
+  }
+
   show() {
     this.overlay.classList.add("show");
     this.showList();
@@ -82,60 +95,169 @@ export class HistoryPanel {
     this.message("LOADING...");
 
     try {
-      const ids = await this.api.playerGames(CONFIG.PLAYER_IDS.MARIO);
-      const games = await Promise.all(
-        ids.slice(-MAX_GAMES).reverse().map(({ gameid }) => this.api.gameMoves(gameid))
-      );
+      const summaries = await this.api.playerGames(CONFIG.PLAYER_IDS.MARIO);
       if (request !== this.request) return;
-      if (!games.length) return this.message("NO SAVED GAMES YET.");
-      this.body.replaceChildren(...games.filter((moves) => moves.length).map((moves) => this.gameButton(moves)));
+      if (!summaries.length) return this.message("NO SAVED GAMES YET.");
+      const buttons = summaries.slice(-MAX_GAMES).reverse().map((summary) => this.gameButton(summary));
+      this.body.replaceChildren(...buttons);
     } catch (error) {
       if (request === this.request) this.message("CANNOT LOAD HISTORY. IS THE WEB SERVICE RUNNING?");
     }
   }
 
-  describe(moves) {
-    const board = Helpers.emptyBoard();
-    const names = { X: "MARIO", O: "LUIGI" };
-    moves.forEach((move) => {
-      board[move.location] = move.symbol;
-      names[move.symbol] = move.playerName;
-    });
-    const win = Helpers.checkWin(board);
-    let result = "UNFINISHED";
-    if (win) result = names[win.tile] + " WON";
-    else if (Helpers.isFull(board)) result = "DRAW";
-    return {
-      title: names.X + " VS " + names.O,
-      result,
-      outcome: win ? names[win.tile].toLowerCase() : result.toLowerCase(),
-      winLine: win ? win.line : null,
-      vsBot: names.O === Helpers.playerName("O", true)
-    };
+  outcomeText(summary) {
+    if (summary.outcome === "X") return (summary.nameX || "X") + " WON THE GAME";
+    if (summary.outcome === "O") return (summary.nameO || "O") + " WON THE GAME";
+    if (summary.outcome === "DRAW") return "GAME DRAWN";
+    return "UNFINISHED";
   }
 
-  gameButton(moves) {
-    const { title, result, outcome } = this.describe(moves);
+  stripeClass(summary) {
+    if (summary.outcome === "X") return "result-" + (summary.nameX || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+    if (summary.outcome === "O") return "result-" + (summary.nameO || "").toLowerCase().replace(/[^a-z0-9-]/g, "");
+    if (summary.outcome === "DRAW") return "result-draw";
+    return "";
+  }
+
+  gameButton(summary) {
+    const nameX = summary.nameX || "X";
+    const nameO = summary.nameO || "O";
     const button = document.createElement("button");
     button.type = "button";
-    button.classList.add("btn", "history-game", "result-" + outcome);
-    button.textContent = title + " - " + result + " - " + moves[0].datesave.slice(0, 16);
-    button.addEventListener("click", () => this.replay(moves));
+    button.classList.add("btn", "history-game");
+    const stripe = this.stripeClass(summary);
+    if (stripe) button.classList.add(stripe);
+
+    button.append(this.span("history-line", nameX + " VS " + nameO));
+    button.append(this.span("history-line", this.outcomeText(summary)));
+
+    const rounds = summary.roundCount || 0;
+    if (rounds) {
+      button.append(this.span("history-line",
+        rounds + (rounds === 1 ? " ROUND" : " ROUNDS") + " · " + nameX + " " + (summary.xWins || 0) +
+        " - " + (summary.oWins || 0) + " " + nameO + (summary.draws ? " · " + summary.draws + " DRAW" + (summary.draws === 1 ? "" : "S") : "")));
+    }
+
+    const started = this.dateLine("STARTED ", summary.startedAt);
+    if (started) button.append(started);
+    if (summary.endedAt && summary.endedAt !== summary.startedAt) {
+      const ended = this.dateLine("ENDED ", summary.endedAt);
+      if (ended) button.append(ended);
+    }
+
+    button.addEventListener("click", () => this.openGame(summary.gameid, nameX + " VS " + nameO));
     return button;
   }
 
-  replay(moves) {
+  async openGame(gameid, fallbackTitle) {
+    const request = this.reset();
+    this.title.textContent = fallbackTitle;
+    this.backButton.hidden = false;
+    this.message("LOADING...");
+
+    try {
+      const history = await this.api.gameHistory(gameid);
+      if (request !== this.request) return;
+      if (!history || !history.rounds || !history.rounds.length) return this.message("NO SAVED MOVES FOR THIS GAME.");
+      this.showGame(history);
+    } catch (error) {
+      if (request === this.request) this.message("CANNOT LOAD THIS GAME. IS THE WEB SERVICE RUNNING?");
+    }
+  }
+
+  playerName(history, symbol) {
+    const player = (history.players || []).find((p) => p.symbol === symbol);
+    return player ? player.playerName : symbol;
+  }
+
+  roundResult(round) {
+    if (round.winnerName) return round.winnerName + " WON";
+    if (round.draw) return "DRAW";
+    return "UNFINISHED";
+  }
+
+  showGame(history) {
+    const nameX = this.playerName(history, "X");
+    const nameO = this.playerName(history, "O");
+    this.title.textContent = nameX + " VS " + nameO;
+
+    const meta = document.createElement("div");
+    meta.classList.add("history-meta");
+    const started = this.dateLine("STARTED ", history.startedAt);
+    if (started) meta.append(started);
+    if (history.endedAt && history.endedAt !== history.startedAt) {
+      const ended = this.dateLine("ENDED ", history.endedAt);
+      if (ended) meta.append(ended);
+    }
+    const winsOf = (symbol) => {
+      const player = (history.players || []).find((p) => p.symbol === symbol);
+      return player ? player.wins || 0 : 0;
+    };
+    meta.append(this.span("history-line",
+      history.roundCount + (history.roundCount === 1 ? " ROUND" : " ROUNDS") + " · " + nameX + " " + winsOf("X") +
+      " - " + winsOf("O") + " " + nameO + (history.draws ? " · " + history.draws + " DRAW" + (history.draws === 1 ? "" : "S") : "")));
+    this.body.replaceChildren(meta, ...history.rounds.map((round) => this.roundSection(history, round)));
+  }
+
+  roundSection(history, round) {
+    const section = document.createElement("div");
+    section.classList.add("history-round");
+
+    const heading = document.createElement("p");
+    heading.classList.add("history-round-title");
+    heading.textContent = "ROUND " + round.round;
+    section.append(heading);
+
+    const started = this.dateLine("STARTED ", round.startedAt);
+    if (started) section.append(started);
+    if (round.endedAt && round.endedAt !== round.startedAt) {
+      const ended = this.dateLine("ENDED ", round.endedAt);
+      if (ended) section.append(ended);
+    }
+    section.append(this.span("history-line", this.roundResult(round)));
+
+    const moves = document.createElement("div");
+    moves.classList.add("history-moves");
+    (round.moves || []).forEach((move, i) => {
+      const row = document.createElement("div");
+      row.classList.add("history-move");
+      row.append(this.span("history-move-line",
+        (i + 1) + ". " + move.playerName + " (" + move.symbol + ") - BLOCK " + (move.location + 1)));
+      const date = this.dateLine("", move.datesave);
+      if (date) {
+        date.classList.add("history-move-date");
+        row.append(date);
+      }
+      moves.append(row);
+    });
+    section.append(moves);
+
+    const replay = document.createElement("button");
+    replay.type = "button";
+    replay.classList.add("btn", "gold", "history-replay");
+    replay.textContent = "REPLAY ROUND " + round.round;
+    replay.addEventListener("click", () => this.replayRound(history, round));
+    section.append(replay);
+
+    return section;
+  }
+
+  replayRound(history, round) {
     this.reset();
-    const { title, result, winLine, vsBot } = this.describe(moves);
-    this.title.textContent = title;
+    const nameO = this.playerName(history, "O");
+    const vsBot = nameO === Helpers.playerName("O", true);
+    this.title.textContent = "ROUND " + round.round;
     this.backButton.hidden = false;
 
     const replayBoard = new GameBoard("history");
     replayBoard.stage.classList.add("history-stage");
     replayBoard.cells.forEach((cell) => (cell.disabled = true));
     const status = document.createElement("p");
-    this.body.replaceChildren(replayBoard.stage, status);
+    const date = document.createElement("p");
+    date.classList.add("history-date");
+    this.body.replaceChildren(replayBoard.stage, status, date);
 
+    const moves = round.moves || [];
     const board = Helpers.emptyBoard();
     let step = 0;
     const next = () => {
@@ -143,12 +265,14 @@ export class HistoryPanel {
       board[move.location] = move.symbol;
       replayBoard.sync(board, vsBot);
       status.textContent = "MOVE " + step + "/" + moves.length + ": " + move.playerName;
+      date.textContent = move.datesave || "";
       if (step === moves.length) {
         clearInterval(this.timer);
-        status.textContent = result;
-        if (winLine) replayBoard.highlightWin(winLine);
+        status.textContent = this.roundResult(round);
+        if (round.winLine && round.winLine.length) replayBoard.highlightWin(round.winLine);
       }
     };
     this.timer = setInterval(next, REPLAY_MS);
+    if (!moves.length) status.textContent = "NO MOVES IN THIS ROUND.";
   }
 }

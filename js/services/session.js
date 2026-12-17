@@ -41,6 +41,7 @@ export class GameSession {
     this.key = "";
     this.role = null;
     this.myTile = null;
+    this.seatToken = "";
     this.phase = "lobby";
     this.board = Helpers.emptyBoard();
     this.result = null;
@@ -96,24 +97,26 @@ export class GameSession {
   async host(key) {
     if (await this.api.check(key)) return { ok: false, reason: "KEY_IN_USE" };
     const created = await this.api.createGame(key);
+    if (!created.ok && created.ended) return { ok: false, reason: "GAME_ENDED" };
     if (!created.ok) return { ok: false, reason: "KEY_IN_USE" };
     if (created.tile !== "X") {
       await this.api.reset(key);
       await this.api.createGame(key);
       return { ok: false, reason: "KEY_IN_USE" };
     }
-    this.begin(key, "host", "X");
+    this.begin(key, "host", "X", created.token);
     return { ok: true };
   }
 
   async join(key) {
     const created = await this.api.createGame(key);
+    if (!created.ok && created.ended) return { ok: false, reason: "GAME_ENDED" };
     if (!created.ok) return { ok: false, reason: "FULL" };
     if (created.tile === "X") {
       await this.api.reset(key).catch(() => {});
       return { ok: false, reason: "NOT_FOUND" };
     }
-    this.begin(key, "guest", "O");
+    this.begin(key, "guest", "O", created.token);
     return { ok: true };
   }
 
@@ -132,11 +135,12 @@ export class GameSession {
     this.startRolling(Helpers.emptyBoard());
   }
 
-  begin(key, role, tile) {
+  begin(key, role, tile, seatToken = "") {
     this.clear();
     this.key = key;
     this.role = role;
     this.myTile = tile;
+    this.seatToken = seatToken || "";
     this.tab = TabLink.newToken();
     this.phase = "waiting";
     this.publish();
@@ -154,6 +158,13 @@ export class GameSession {
 
   seat() {
     return this.key + "|" + this.myTile;
+  }
+
+  // This player's server seat: the symbol they play with, plus the token the
+  // server issued for their seat slot. Spectators have no seat.
+  serverSeat() {
+    if (!this.isPlayer()) return null;
+    return { tile: this.myTile, token: this.seatToken };
   }
 
   startPresence() {
@@ -226,7 +237,7 @@ export class GameSession {
     clearTimeout(this.rollStartTimer);
     this.tabs.send({ type: "ended", seat: this.seat(), reason });
     try {
-      await this.api.reset(key);
+      await this.api.leave(key, this.serverSeat());
     } catch {
     }
     this.end(reason, false);
@@ -282,20 +293,20 @@ export class GameSession {
     const key = this.key;
 
     try {
-      const started = await this.api.check(key);
+      const state = await this.api.status(key, this.serverSeat());
       if (key !== this.key || this.locked) return;
       this.netErrors = 0;
 
-      if (!started) {
-        this.handleNotStarted();
-        return;
-      }
-      this.missCount = 0;
+      if (this.handleServerState(state)) return;
 
-      const board = await this.api.board(key);
+      const board = await this.api.board(key, this.serverSeat());
       if (key !== this.key || this.locked || this.phase === "lobby" || this.phase === "ended") return;
       this.applyBoard(board);
     } catch (error) {
+      if (error && error.gameState) {
+        this.handleServerState(error.gameState);
+        return;
+      }
       this.netErrors++;
       if (this.netErrors === 3) this.emit("problem", "CONNECTION PROBLEM... RETRYING");
     } finally {
@@ -303,7 +314,54 @@ export class GameSession {
     }
   }
 
-  handleNotStarted() {
+  // Acts on the server's verdict for this game. Returns true when the state
+  // was fully handled (waiting, gone, or ended) and no board follows.
+  handleServerState(state) {
+    const word = String(state || "").replace(/^\[|\]$/g, "").replace(/ /g, "_");
+    switch (word) {
+      case "PLAYING":
+        this.missCount = 0;
+        return false;
+      case "WAITING":
+        this.handleNotStarted(false);
+        return true;
+      case "REMATCH_REQUESTED":
+        this.showRematchInvite();
+        return true;
+      case "NOT_FOUND":
+        this.handleNotStarted(true);
+        return true;
+      case "OPPONENT_DISCONNECTED":
+        this.end("OPPONENT_DISCONNECTED");
+        return true;
+      case "OPPONENT_LEFT":
+        this.end("OPPONENT_LEFT");
+        return true;
+      case "DISCONNECTED":
+      case "INVALID_SEAT":
+        this.end("DISCONNECTED");
+        return true;
+      case "LEFT":
+        this.end("OTHER_TAB_ENDED");
+        return true;
+      case "ENDED":
+        this.end("GAME_ENDED");
+        return true;
+      case "GAME_ENDED":
+        this.end("GAME_ENDED");
+        return true;
+      default:
+        return true;
+    }
+  }
+
+  showRematchInvite() {
+    if (this.phase !== "finished" || this.rematchRequested || this.rematchInvite) return;
+    this.rematchInvite = true;
+    this.publish();
+  }
+
+  handleNotStarted(missing) {
     if (this.phase === "playing" || this.phase === "rolling") {
       this.missCount++;
       if (this.missCount >= CONFIG.MISS_LIMIT) this.end(this.role === "spectator" ? "GAME_ENDED" : "OPPONENT_LEFT");
@@ -311,9 +369,12 @@ export class GameSession {
     }
     this.missCount = 0;
     if (this.phase === "finished" && !this.rematchRequested && !this.rematchInvite) {
-      this.rematchInvite = true;
-      this.publish();
+      this.showRematchInvite();
+      return;
     }
+    // The server dropped this game (its seat timed out while waiting, or it
+    // was reset): there is no seat to come back to.
+    if (missing && this.phase === "waiting") this.end("GAME_ENDED");
   }
 
   applyBoard(board) {
@@ -389,13 +450,17 @@ export class GameSession {
     const deadline = Date.now() + CONFIG.ROLL_SYNC_TIMEOUT_MS;
     try {
       for (;;) {
-        const reply = await this.api.roll(key, this.myTile);
+        const reply = await this.api.roll(key, this.myTile, this.serverSeat());
         if (!this.stillRolling(key, dice)) return;
         if (reply.go) return this.playRoll(reply.delayMs);
         if (Date.now() >= deadline) return this.playRoll(0);
         await new Promise((resolve) => setTimeout(resolve, CONFIG.ROLL_SYNC_POLL_MS));
       }
     } catch (error) {
+      if (error && error.gameState) {
+        this.handleServerState(error.gameState);
+        return;
+      }
       if (this.stillRolling(key, dice)) this.playRoll(0);
     }
   }
@@ -451,6 +516,7 @@ export class GameSession {
     clearTimeout(this.rollStartTimer);
     this.phase = "ended";
     this.endReason = reason;
+    this.seatToken = "";
     this.clearSession();
     this.publish();
   }
@@ -475,12 +541,17 @@ export class GameSession {
     this.publish();
 
     try {
-      await this.api.move(this.key, this.myTile, y, x);
+      await this.api.move(this.key, this.myTile, y, x, this.serverSeat());
       this.locked = false;
       this.checkResult();
       this.publish();
       return { ok: true };
     } catch (error) {
+      if (error && error.gameState) {
+        this.board[index] = null;
+        this.handleServerState(error.gameState);
+        return { ok: false, reason: "ENDED" };
+      }
       this.board[index] = null;
       this.publish();
       return { ok: false, reason: "NETWORK" };
@@ -513,12 +584,7 @@ export class GameSession {
     this.locked = true;
 
     try {
-      if (await this.api.check(this.key)) {
-        await this.api.reset(this.key);
-        await this.api.createGame(this.key).catch(() => {});
-      } else {
-        await this.api.createGame(this.key);
-      }
+      await this.api.rematch(this.key, this.serverSeat());
       this.tabs.send({ type: "rematch", seat: this.seat() });
       this.rematchRequested = true;
       this.rematchInvite = false;
@@ -527,6 +593,10 @@ export class GameSession {
       this.publish();
       return { ok: true };
     } catch (error) {
+      if (error && error.gameState) {
+        this.handleServerState(error.gameState);
+        return { ok: false, reason: "ENDED" };
+      }
       return { ok: false, reason: "NETWORK" };
     } finally {
       this.locked = false;
@@ -543,7 +613,7 @@ export class GameSession {
     try {
       if (this.isPlayer() && key && !alreadyOver) {
         this.tabs.send({ type: "ended", seat: this.seat(), reason: "YOU_LEFT" });
-        await this.api.reset(key);
+        await this.api.leave(key, this.serverSeat());
       }
     } catch {
     }
@@ -565,6 +635,8 @@ export class GameSession {
 
   leaveSilently() {
     if (!this.isActive()) return;
+    // No server call here: a reload looks the same as a close at this point.
+    // The server marks the seat disconnected only if no heartbeat follows.
     this.saveSession();
     if (this.isPlayer()) this.tabs.send({ type: "bye", seat: this.seat(), token: this.tab });
   }
@@ -585,6 +657,7 @@ export class GameSession {
         key: this.key,
         role: this.role,
         myTile: this.myTile,
+        token: this.seatToken,
         phase: this.phase,
         round: this.round,
         scores: this.scores,
@@ -623,10 +696,30 @@ export class GameSession {
 
     try {
       const duplicate = player && (await this.tabs.isTokenLive(saved.tab));
-      const started = await this.api.check(saved.key);
-      if (!started && saved.phase !== "waiting") {
-        this.clearSession();
-        return false;
+
+      // The server decides whether this seat is still alive. A seat it has
+      // already marked disconnected or left cannot come back into the game.
+      let started;
+      if (player) {
+        const state = await this.api.status(saved.key, { tile: saved.myTile, token: saved.token || "" });
+        if (["DISCONNECTED", "LEFT", "OPPONENT_DISCONNECTED", "OPPONENT_LEFT", "ENDED", "INVALID_SEAT"].includes(state)) {
+          this.clearSession();
+          if (state === "DISCONNECTED" || state === "LEFT" || state === "INVALID_SEAT") {
+            this.emit("problem", "YOU WERE DISCONNECTED FROM THAT GAME AND CANNOT REJOIN IT.");
+          }
+          return false;
+        }
+        started = state === "PLAYING" || state === "REMATCH_REQUESTED";
+        if ((state === "NOT_FOUND" || state === "WAITING") && saved.phase !== "waiting") {
+          this.clearSession();
+          return false;
+        }
+      } else {
+        started = await this.api.check(saved.key);
+        if (!started && saved.phase !== "waiting") {
+          this.clearSession();
+          return false;
+        }
       }
 
       if (saved.role === "spectator") {
@@ -637,6 +730,7 @@ export class GameSession {
       this.key = saved.key;
       this.role = saved.role;
       this.myTile = saved.myTile;
+      this.seatToken = saved.token || "";
       this.round = saved.round;
       this.scores = { ...saved.scores };
       this.tab = duplicate || !saved.tab ? TabLink.newToken() : saved.tab;
@@ -651,7 +745,7 @@ export class GameSession {
         return true;
       }
 
-      const board = await this.api.board(saved.key);
+      const board = await this.api.board(saved.key, this.serverSeat());
 
       if (Helpers.isBoardEmpty(board) && saved.phase === "rolling") {
         this.startRolling(board);

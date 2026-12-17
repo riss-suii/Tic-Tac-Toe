@@ -15,6 +15,7 @@
 .history-game {
   flex: none;
   font-size: 0.6rem;
+  text-align: left;
 }
 
 .btn.history-game {
@@ -38,6 +39,64 @@
 
 .history-game.result-draw {
   --stripe: #f8b800;
+}
+
+/* Every line stands on its own: a matchup, a result, a score, a date. */
+.history-line,
+.history-date,
+.history-move-line,
+.history-move-date {
+  display: block;
+}
+
+.history-date {
+  white-space: nowrap;
+  font-size: 0.55rem;
+}
+
+.history-meta {
+  flex: none;
+  background: #fff1dc;
+  border: 4px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 10px 12px;
+  text-align: left;
+}
+
+.history-round {
+  flex: none;
+  background: #fff1dc;
+  color: var(--black);
+  border: 4px solid var(--black);
+  box-shadow: 4px 4px 0 var(--black);
+  padding: 10px 12px 12px;
+  text-align: left;
+}
+
+.history-round-title {
+  font-size: 0.7rem;
+  margin-bottom: 6px;
+}
+
+.history-moves {
+  margin: 8px 0 10px;
+}
+
+.history-move {
+  padding: 4px 0;
+  border-top: 2px solid rgba(0, 0, 0, 0.15);
+}
+
+.history-move:first-child {
+  border-top: none;
+}
+
+.history-move-date {
+  opacity: 0.75;
+}
+
+.history-replay {
+  font-size: 0.6rem;
 }
 
 .stage.history-stage {

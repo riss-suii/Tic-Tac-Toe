@@ -26,25 +26,31 @@ export class MoveRecorder {
   }
 
   observe(snap) {
-    if (snap.phase === "lobby" || snap.phase === "rolling") return this.store(null);
+    if (snap.phase === "lobby") return this.store(null);
     if (snap.role !== "host" && snap.role !== "solo") return;
+    // Between rounds ("rolling") there is nothing to save, but the room's
+    // game continues into the next round.
     if (snap.pending || (snap.phase !== "playing" && snap.phase !== "finished")) return;
 
-    const room = (snap.vsBot ? "bot" : snap.key) + "|" + snap.round;
+    const room = snap.vsBot ? "bot" : snap.key;
     let game = this.game;
-    if (!game || game.room !== room || game.board.some((tile, i) => tile && tile !== snap.board[i])) {
-      game = { room, gameid: newId(), board: Helpers.emptyBoard() };
+    const diverged = game && game.round === snap.round &&
+      game.board.some((tile, i) => tile && tile !== snap.board[i]);
+    if (!game || game.room !== room || snap.round < (game.round || 1) || diverged) {
+      game = { room, gameid: newId(), round: snap.round, board: Helpers.emptyBoard() };
+    } else if (snap.round > game.round) {
+      game = { ...game, round: snap.round, board: Helpers.emptyBoard() };
     }
 
     snap.board.forEach((tile, location) => {
       if (!tile || game.board[location]) return;
       game.board[location] = tile;
-      this.save(game.gameid, tile, location, snap.vsBot);
+      this.save(game.gameid, tile, location, snap.vsBot, snap.round);
     });
     this.store(game);
   }
 
-  save(gameid, symbol, location, vsBot) {
+  save(gameid, symbol, location, vsBot, round) {
     const playerName = Helpers.playerName(symbol, vsBot);
     const move = {
       gameid,
@@ -52,6 +58,7 @@ export class MoveRecorder {
       playerName,
       symbol,
       location,
+      round,
       datesave: timestamp()
     };
     this.queue = this.queue.then(() => this.api.saveMove(move)).catch(() => this.onError());

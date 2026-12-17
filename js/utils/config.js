@@ -3,9 +3,9 @@ export const CONFIG = {
   SERVER_URL: "",
 
   HISTORY_URL: "",
-  HISTORY_PATH: "/tictactoeserver/api/v1",
+  HISTORY_PATH: "/TicTacToeServer/api/v1",
 
-  MULTIPLAYER_PATH: "/tictactoeserver/multiplayer",
+  MULTIPLAYER_PATH: "/TicTacToeServer/multiplayer",
   PLAYER_IDS: {
     MARIO: "3f0b6a52-1c1e-4b7a-9a51-5d2f0c8e1a01",
     LUIGI: "3f0b6a52-1c1e-4b7a-9a51-5d2f0c8e1a02",
