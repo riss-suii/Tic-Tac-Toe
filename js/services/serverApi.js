@@ -7,9 +7,6 @@ const REPLY = {
   TAKEN: "[TAKEN]"
 };
 
-// Replies that mean the server has ended the game. They are thrown as errors
-// carrying the reply in `gameState`, so the session can end the game with the
-// server's reason instead of guessing.
 const ENDED_REPLIES = new Set([
   "[DISCONNECTED]",
   "[OPPONENT DISCONNECTED]",
@@ -79,8 +76,6 @@ export class ServerApi {
     return (await this.call("check", { key })) === "true";
   }
 
-  // The server's word on this game, for this seat. Calling it with the seat
-  // is also the heartbeat that keeps the seat alive on the server.
   async status(key, seat) {
     return this.call("status", { key, ...seatParams(seat) });
   }
@@ -121,8 +116,6 @@ export class ServerApi {
     throw new Error("REMATCH NOT ACCEPTED: " + reply);
   }
 
-  // Tells the server this seat has left, so the opponent is informed and
-  // this seat cannot come back into the game.
   async leave(key, seat) {
     await this.call("leave", { key, ...seatParams(seat) }, true);
   }

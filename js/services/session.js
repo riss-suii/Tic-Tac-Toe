@@ -160,8 +160,6 @@ export class GameSession {
     return this.key + "|" + this.myTile;
   }
 
-  // This player's server seat: the symbol they play with, plus the token the
-  // server issued for their seat slot. Spectators have no seat.
   serverSeat() {
     if (!this.isPlayer()) return null;
     return { tile: this.myTile, token: this.seatToken };
@@ -314,8 +312,6 @@ export class GameSession {
     }
   }
 
-  // Acts on the server's verdict for this game. Returns true when the state
-  // was fully handled (waiting, gone, or ended) and no board follows.
   handleServerState(state) {
     const word = String(state || "").replace(/^\[|\]$/g, "").replace(/ /g, "_");
     switch (word) {
@@ -372,8 +368,6 @@ export class GameSession {
       this.showRematchInvite();
       return;
     }
-    // The server dropped this game (its seat timed out while waiting, or it
-    // was reset): there is no seat to come back to.
     if (missing && this.phase === "waiting") this.end("GAME_ENDED");
   }
 
@@ -635,8 +629,6 @@ export class GameSession {
 
   leaveSilently() {
     if (!this.isActive()) return;
-    // No server call here: a reload looks the same as a close at this point.
-    // The server marks the seat disconnected only if no heartbeat follows.
     this.saveSession();
     if (this.isPlayer()) this.tabs.send({ type: "bye", seat: this.seat(), token: this.tab });
   }
@@ -697,8 +689,6 @@ export class GameSession {
     try {
       const duplicate = player && (await this.tabs.isTokenLive(saved.tab));
 
-      // The server decides whether this seat is still alive. A seat it has
-      // already marked disconnected or left cannot come back into the game.
       let started;
       if (player) {
         const state = await this.api.status(saved.key, { tile: saved.myTile, token: saved.token || "" });
