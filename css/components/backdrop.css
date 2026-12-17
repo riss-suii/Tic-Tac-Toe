@@ -171,7 +171,6 @@
   left: 63%;
 }
 
-/* A few pipes standing in the scenery, in front of the hills and behind the game */
 .bd-pipe {
   --w: clamp(36px, 6vw, 72px);
   --h: clamp(46px, 11vh, 120px);

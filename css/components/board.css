@@ -12,7 +12,6 @@
 }
 
 .stage > * {
-  /* the board is a square: as big as the stage allows, never more than 620px */
   --grid: max(
     96px,
     min(

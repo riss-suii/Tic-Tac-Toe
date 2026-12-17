@@ -17,18 +17,36 @@
   font-size: 0.6rem;
 }
 
-.history-board {
-  display: grid;
-  grid-template-columns: repeat(3, 56px);
-  grid-auto-rows: 56px;
-  gap: 6px;
-  justify-content: center;
+.btn.history-game {
+  background: #fff1dc;
+  color: var(--black);
+  text-shadow: none;
+  border-left: 14px solid var(--stripe, #8a8a8a);
 }
 
-.history-board span {
-  display: grid;
-  place-items: center;
-  background: var(--white);
-  border: 4px solid var(--black);
-  font-size: 1.2rem;
+.history-game.result-mario {
+  --stripe: #d82800;
+}
+
+.history-game.result-luigi {
+  --stripe: #00a800;
+}
+
+.history-game.result-bowser {
+  --stripe: #c84c0c;
+}
+
+.history-game.result-draw {
+  --stripe: #f8b800;
+}
+
+.stage.history-stage {
+  flex: none;
+  min-height: 0;
+  container-type: normal;
+  padding: 0 8px 8px 0;
+}
+
+.stage.history-stage > * {
+  --grid: max(150px, min(260px, 100vw - 140px, 100 * var(--vh) - 340px));
 }

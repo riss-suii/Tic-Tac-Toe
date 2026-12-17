@@ -24,7 +24,6 @@ export class Backdrop {
       document.createElement("div")
     ];
     this.ground = document.createElement("div");
-    // A few pipes standing in the scenery (decoration only)
     this.pipes = [0, 1, 2].map(() => {
       const pipe = document.createElement("span");
       pipe.append(document.createElement("span"), document.createElement("span"));

@@ -1,9 +1,3 @@
-// A repeating timer that keeps its pace in background tabs.
-// Browsers slow down setInterval in hidden tabs (to once a second, and after a few
-// minutes to once a minute), which would make a hidden tab late to notice that its
-// opponent left or made a move. A worker's timer is not
-// slowed down, so the worker does the counting and the page reacts to its messages.
-// If workers are not available, it falls back to a plain setInterval.
 export class Ticker {
   constructor(ms, handler) {
     this.ms = ms;

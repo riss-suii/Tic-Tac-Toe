@@ -56,7 +56,6 @@ export const Assets = {
   get coin() { return this.image("coin"); },
   get question() { return this.image("question"); },
 
-  // Mario's cap (X)
   get mario() {
     return Svg.root("0 0 32 32", [
       Svg.path("M6 22V16C6 9 11 5 17 5S27 9 27 16V22Z", "#181818"),
@@ -70,7 +69,6 @@ export const Assets = {
     ]);
   },
 
-  // Luigi's cap (O when playing online)
   get luigi() {
     return Svg.root("0 0 32 32", [
       Svg.path("M6 22V16C6 9 11 5 17 5S27 9 27 16V22Z", "#181818"),
@@ -84,7 +82,6 @@ export const Assets = {
     ]);
   },
 
-  // Bowser's spiked shell (O when playing against the bot)
   get bowser() {
     return Svg.root("0 0 32 32", [
       Svg.path("M3 24C3 14 9 9 16 9S29 14 29 24Z", "#181818"),
@@ -115,7 +112,6 @@ export const Assets = {
     ]);
   },
 
-  // Question block after it has been hit (empty brown block)
   get usedBlock() {
     return Svg.root("0 0 16 16", [
       Svg.node("rect", { width: 16, height: 16, fill: "#181818" }),
@@ -130,7 +126,6 @@ export const Assets = {
     ], "px");
   },
 
-  // Download every image once up front so blocks and tokens never pop in late
   preload() {
     Object.keys(this.files).forEach((name) => {
       const image = new Image();

@@ -2,7 +2,8 @@ import { Assets } from "../utils/assets.js";
 import { Helpers } from "../utils/helpers.js";
 
 export class GameBoard {
-  constructor() {
+  constructor(idPrefix = "gameboard") {
+    this.idPrefix = idPrefix;
     this.initializeElements();
     this.setAttributes();
     this.appendElements();
@@ -13,7 +14,6 @@ export class GameBoard {
     this.shown = Array(9).fill(null);
 
     this.stage = document.createElement("section");
-
 
     this.frame = document.createElement("div");
     this.grid = document.createElement("div");
@@ -29,13 +29,12 @@ export class GameBoard {
   }
 
   setAttributes() {
-    this.stage.id = "gameboard-stage";
+    this.stage.id = this.idPrefix + "-stage";
     this.stage.classList.add("stage");
     this.stage.setAttribute("aria-label", "Game board");
 
-
     this.frame.classList.add("frame");
-    this.grid.id = "gameboard-grid";
+    this.grid.id = this.idPrefix + "-grid";
     this.grid.classList.add("gameboard");
     this.grid.setAttribute("role", "grid");
 
@@ -58,7 +57,6 @@ export class GameBoard {
   appendElements() {
     this.stage.append(this.frame);
 
-
     this.frame.append(this.grid);
     this.cells.forEach((cell, i) => {
       this.grid.append(cell);
@@ -70,7 +68,6 @@ export class GameBoard {
     this.cellHandler = handler;
   }
 
-  // Only update cells that changed, so existing tokens don't replay their animation
   sync(gameboard, vsBot = false) {
     gameboard.forEach((tile, i) => {
       if (this.shown[i] === tile) return;
@@ -86,7 +83,6 @@ export class GameBoard {
     this.popCoin(index);
 
     setTimeout(() => {
-      // Skip if the cell changed again (e.g. a new round) during the bump animation
       if (this.shown[index] !== tile) return;
       cell.classList.add("used");
       this.blocks[index].replaceChildren(Assets.usedBlock);
@@ -128,7 +124,6 @@ export class GameBoard {
   shake(index) {
     const cell = this.cells[index];
     cell.classList.remove("nope");
-    // Reading offsetWidth forces the browser to restart the shake animation
     void cell.offsetWidth;
     cell.classList.add("nope");
     setTimeout(() => cell.classList.remove("nope"), 400);

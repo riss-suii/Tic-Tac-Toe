@@ -101,11 +101,11 @@ svg.px {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center; /* centred while it fits ... */
-  justify-content: safe center; /* ... and never cut off at the top when it doesn't */
+  justify-content: center;
+  justify-content: safe center;
   gap: clamp(8px, 2vh, 16px);
   overflow-x: hidden;
-  overflow-y: auto; /* last resort on tiny windows: scroll instead of clipping */
+  overflow-y: auto;
   overscroll-behavior: contain;
 }
 

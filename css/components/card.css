@@ -1,6 +1,6 @@
 .hud {
   width: 100%;
-  container-type: inline-size; /* lets the names scale with the room the scoreboard really has */
+  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: clamp(6px, 2vw, 10px);

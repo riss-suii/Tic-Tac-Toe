@@ -6,10 +6,7 @@ import { BowserBot } from "./bot.js";
 import { TabLink } from "./tabs.js";
 
 const SESSION_KEY = "mario-ttt-session";
-// A saved session older than this is ignored after a reload
 const SESSION_MAX_AGE_MS = 30 * 60 * 1000;
-// When another tab ends the game, a player ends it for the same reason, except for the
-// reasons that only make sense for the tab that did it
 const SHARED_REASONS = ["OPPONENT_LEFT", "GAME_ENDED"];
 
 export class GameSession {
@@ -19,8 +16,8 @@ export class GameSession {
     this.listeners = {};
     this.ticker = new Ticker(CONFIG.POLL_MS, () => this.tick());
     this.botTimer = null;
-    this.rollTimer = null; // finishes the roll animation phase
-    this.rollStartTimer = null; // starts it (after the synced GO delay)
+    this.rollTimer = null;
+    this.rollStartTimer = null;
     this.bot = new BowserBot();
     this.clear();
     this.listenToTabs();
@@ -28,8 +25,8 @@ export class GameSession {
 
   clear() {
     this.stopPolling();
-    this.tab = null; // this tab's token in the saved session; a duplicated tab gets its own
-    this.siblings = new Map(); // other tabs playing the same seat: token -> { seen, byeAt }
+    this.tab = null;
+    this.siblings = new Map();
     this.ticketWritten = false;
     this.abandoning = false;
     this.lastTick = 0;
@@ -40,7 +37,7 @@ export class GameSession {
     this.first = "X";
     this.dice = null;
     this.rollPressed = false;
-    this.rollStarted = false; // true once the animation may start (synced in 2-player games)
+    this.rollStarted = false;
     this.key = "";
     this.role = null;
     this.myTile = null;
@@ -87,24 +84,20 @@ export class GameSession {
       rematchInvite: this.rematchInvite,
       endReason: this.endReason,
       vsBot: this.vsBot,
-      pending: this.locked // true while a move is on its way to the server
+      pending: this.locked
     };
   }
 
-  // Every change goes through here: save it for reconnecting, then tell the pages to redraw
   publish() {
     this.saveSession();
     this.emit("state", this.snapshot());
   }
 
-  // CREATE: the first player to take a seat is X. If the key already has a waiting game we
-  // would be handed O instead, so we undo that and report the key as taken.
   async host(key) {
     if (await this.api.check(key)) return { ok: false, reason: "KEY_IN_USE" };
     const created = await this.api.createGame(key);
     if (!created.ok) return { ok: false, reason: "KEY_IN_USE" };
     if (created.tile !== "X") {
-      // Remove the game and make it again, so the player who was waiting is waiting again
       await this.api.reset(key);
       await this.api.createGame(key);
       return { ok: false, reason: "KEY_IN_USE" };
@@ -113,11 +106,9 @@ export class GameSession {
     return { ok: true };
   }
 
-  // JOIN: taking the second seat is what starts the game
   async join(key) {
     const created = await this.api.createGame(key);
     if (!created.ok) return { ok: false, reason: "FULL" };
-    // We got X, so nobody was waiting and we just made an empty game: remove it
     if (created.tile === "X") {
       await this.api.reset(key).catch(() => {});
       return { ok: false, reason: "NOT_FOUND" };
@@ -126,7 +117,6 @@ export class GameSession {
     return { ok: true };
   }
 
-  // The server only says "started" or "not started", so a game can be watched once it has both players
   async watch(key) {
     if (!(await this.api.check(key))) return { ok: false, reason: "NOT_RUNNING" };
     this.begin(key, "spectator", null);
@@ -166,13 +156,11 @@ export class GameSession {
     return this.key + "|" + this.myTile;
   }
 
-  // Tell the other tabs of this browser that this player is here
   startPresence() {
     if (!this.isPlayer() || !this.key) return;
     this.tabs.send({ type: "hello", seat: this.seat(), token: this.tab });
   }
 
-  // The computer slept or the tab was frozen: what we saw before the gap proves nothing
   forgetObservations(now) {
     this.siblings.forEach((sibling) => {
       sibling.seen = now;
@@ -180,7 +168,6 @@ export class GameSession {
     });
   }
 
-  // Everything that must happen every second while a game is open
   tick() {
     if (!this.isActive()) return;
     const now = Date.now();
@@ -198,8 +185,6 @@ export class GameSession {
     this.poll();
   }
 
-  // The saved session is this tab's ticket to the game. If someone clears it (for example
-  // Clear storage in the browser's developer tools), the tab no longer belongs to the game.
   ticketCleared() {
     if (!this.ticketWritten) return false;
     return !this.ticketIntact();
@@ -219,7 +204,6 @@ export class GameSession {
     else this.abandon("SESSION_CLEARED");
   }
 
-  // A tab playing the same seat (a duplicated tab) closed or went silent
   siblingLost(now) {
     for (const [token, sibling] of this.siblings) {
       const closed = sibling.byeAt && now - sibling.byeAt >= CONFIG.SIBLING_GRACE_MS;
@@ -233,8 +217,6 @@ export class GameSession {
     return false;
   }
 
-  // End the game for everyone: the opponent sees the room disappear, the other tab of this
-  // player is told directly, and this tab shows the final popup.
   async abandon(reason) {
     if (this.abandoning || !this.isActive()) return;
     this.abandoning = true;
@@ -246,7 +228,6 @@ export class GameSession {
     try {
       await this.api.reset(key);
     } catch {
-      // ignore
     }
     this.end(reason, false);
   }
@@ -286,7 +267,6 @@ export class GameSession {
     });
   }
 
-  // The servlet can't push updates, so we ask it every POLL_MS
   startPolling() {
     this.ticker.start();
     this.tick();
@@ -296,8 +276,6 @@ export class GameSession {
     this.ticker.stop();
   }
 
-  // One check of the server. busy stops polls from overlapping, and locked pauses
-  // polling while a move is being sent, so an older board can't undo it.
   async poll() {
     if (this.busy || this.locked || this.phase === "lobby" || this.phase === "ended") return;
     this.busy = true;
@@ -305,7 +283,6 @@ export class GameSession {
 
     try {
       const started = await this.api.check(key);
-      // The player may have left or changed games while we waited for the reply
       if (key !== this.key || this.locked) return;
       this.netErrors = 0;
 
@@ -326,11 +303,6 @@ export class GameSession {
     }
   }
 
-  // The game is no longer full. While a round is on, that means the opponent removed the game
-  // (they left); allow a few failed checks in a row first, in case of a network hiccup.
-  // While waiting for the first opponent nothing is wrong. After a round the server cannot tell
-  // "left" from "asked for a rematch" (the rematch resets the game and makes it again), so we
-  // show a rematch invitation and the player can still leave with EXIT GAME.
   handleNotStarted() {
     if (this.phase === "playing" || this.phase === "rolling") {
       this.missCount++;
@@ -353,7 +325,6 @@ export class GameSession {
       return;
     }
 
-    // A new round starts when player 2 arrives, or when the board was cleared for a rematch
     const newRound = this.phase === "waiting" || (this.phase === "finished" && Helpers.isBoardEmpty(board));
 
     if (newRound) {
@@ -385,8 +356,6 @@ export class GameSession {
     }
   }
 
-  // Spectators don't see the dice, so they work out who went first from the marks:
-  // when one player has more marks, that player started
   inferFirst() {
     if (this.role !== "spectator" || this.first) return;
     const x = this.board.filter((tile) => tile === "X").length;
@@ -396,8 +365,6 @@ export class GameSession {
   }
 
   startRolling(board) {
-    // Online, both players use the same seed (key + round), so their dice give the same result.
-    // Against Bowser any random seed works.
     const seed = this.vsBot ? "bot-" + Date.now() + "-" + Math.random() : this.key + "#" + this.round;
     this.dice = Dice.decide(seed);
     this.first = this.dice.first;
@@ -410,12 +377,6 @@ export class GameSession {
     this.publish();
   }
 
-  // Press ROLL. The dice faces are the same for both players (shared seed), and in a
-  // 2-player game the animation is synced too: this player tells the server, waits
-  // until the opponent has pressed as well, then both screens start the animation
-  // together after the server's short delay. Against Bowser there is nobody to sync
-  // with, and a server without the roll endpoint (the course servlet) just rolls
-  // locally right away, as before.
   async rollDice() {
     if (this.phase !== "rolling" || this.rollPressed) return;
     this.rollPressed = true;
@@ -431,7 +392,7 @@ export class GameSession {
         const reply = await this.api.roll(key, this.myTile);
         if (!this.stillRolling(key, dice)) return;
         if (reply.go) return this.playRoll(reply.delayMs);
-        if (Date.now() >= deadline) return this.playRoll(0); // opponent never pressed: roll anyway
+        if (Date.now() >= deadline) return this.playRoll(0);
         await new Promise((resolve) => setTimeout(resolve, CONFIG.ROLL_SYNC_POLL_MS));
       }
     } catch (error) {
@@ -443,8 +404,6 @@ export class GameSession {
     return this.phase === "rolling" && this.key === key && this.dice === dice;
   }
 
-  // Start the animation after the delay (0 = right away) and move to "playing"
-  // once it has run its course. Both players share the dice, hence the duration.
   playRoll(delayMs) {
     clearTimeout(this.rollTimer);
     clearTimeout(this.rollStartTimer);
@@ -464,7 +423,6 @@ export class GameSession {
     this.checkResult();
     this.publish();
 
-    // If Bowser won the dice, he makes the first move
     const botFirst = this.vsBot && this.phase === "playing" && Helpers.nextTurn(this.board, this.first) === "O";
     if (botFirst) this.botTurn();
   }
@@ -475,7 +433,6 @@ export class GameSession {
     if (Helpers.isFull(this.board)) return this.finishRound(null, null);
   }
 
-  // counted stops one round from being scored twice (for example after a reconnect)
   finishRound(winner, line) {
     this.phase = "finished";
     this.result = { winner, line, draw: !winner };
@@ -486,7 +443,6 @@ export class GameSession {
     }
   }
 
-  // tellOthers: also tell the other tabs of this player (not needed when they told us)
   end(reason, tellOthers = true) {
     const wasPlayer = this.isPlayer() && this.isActive();
     if (wasPlayer && tellOthers) this.tabs.send({ type: "ended", seat: this.seat(), reason });
@@ -513,8 +469,6 @@ export class GameSession {
       return { ok: true };
     }
 
-    // Show the move right away, then send it; if sending fails, take it back.
-    // locked pauses polling meanwhile so an older board from the server can't undo the move.
     const { x, y } = Helpers.toXY(index);
     this.locked = true;
     this.board[index] = this.myTile;
@@ -522,7 +476,7 @@ export class GameSession {
 
     try {
       await this.api.move(this.key, this.myTile, y, x);
-      this.locked = false; // confirmed, so it can be recorded
+      this.locked = false;
       this.checkResult();
       this.publish();
       return { ok: true };
@@ -535,7 +489,6 @@ export class GameSession {
     }
   }
 
-  // Bowser moves after a short delay; the round check skips it if a new round started meanwhile
   botTurn() {
     const round = this.round;
     clearTimeout(this.botTimer);
@@ -560,8 +513,6 @@ export class GameSession {
     this.locked = true;
 
     try {
-      // Rematch: if the opponent already asked, their new room is waiting, so just join it.
-      // Otherwise remove the finished game and create a new room for the opponent to join.
       if (await this.api.check(this.key)) {
         await this.api.reset(this.key);
         await this.api.createGame(this.key).catch(() => {});
@@ -585,7 +536,6 @@ export class GameSession {
   async exit() {
     const key = this.key;
     const alreadyOver = this.phase === "ended";
-    // Players see the final score before going back to the lobby (not if no round was played yet)
     const showScore = !alreadyOver && this.role !== "spectator" && this.round > 0;
     this.locked = true;
     this.stopPolling();
@@ -596,7 +546,6 @@ export class GameSession {
         await this.api.reset(key);
       }
     } catch {
-      // ignore
     }
 
     this.clearSession();
@@ -614,16 +563,12 @@ export class GameSession {
     this.publish();
   }
 
-  // Page is closing or reloading: keep the session so a reload can reconnect, and tell the
-  // other tabs of this player. The server has no way to be told, so the opponent is not notified.
   leaveSilently() {
     if (!this.isActive()) return;
     this.saveSession();
     if (this.isPlayer()) this.tabs.send({ type: "bye", seat: this.seat(), token: this.tab });
   }
 
-  // The page came back from the browser's back/forward cache: it never reloaded, so undo what
-  // leaveSilently did and start the timers again
   resume() {
     if (!this.isActive() || this.role === "solo" || this.vsBot) return;
     this.saveSession();
@@ -631,12 +576,9 @@ export class GameSession {
     this.startPolling();
   }
 
-  // Save just enough to rejoin after a refresh (sessionStorage is separate for each tab)
   saveSession() {
     const online = ["host", "guest", "spectator"].includes(this.role);
     if (!online || !this.key || this.phase === "lobby" || this.phase === "ended") return;
-    // Once the ticket was written, only update it while it is still there. If it was cleared,
-    // writing it back would hide that from ticketCleared() and the game would carry on.
     if (this.ticketWritten && !this.ticketIntact()) return;
     try {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({
@@ -651,7 +593,6 @@ export class GameSession {
       }));
       this.ticketWritten = true;
     } catch {
-      // ignore
     }
   }
 
@@ -672,22 +613,17 @@ export class GameSession {
     try {
       sessionStorage.removeItem(SESSION_KEY);
     } catch {
-      // ignore
     }
   }
 
-  // After a refresh: rejoin the saved game if it still exists on the server
   async tryReconnect() {
     const saved = this.loadSession();
     if (!saved) return false;
     const player = saved.role === "host" || saved.role === "guest";
 
     try {
-      // A duplicated tab starts with a copy of this tab's saved session while the original is still
-      // open. It joins the same game as a second view of the same player.
       const duplicate = player && (await this.tabs.isTokenLive(saved.tab));
       const started = await this.api.check(saved.key);
-      // The game is gone, or the opponent left while we were away (it is no longer full)
       if (!started && saved.phase !== "waiting") {
         this.clearSession();
         return false;
@@ -704,7 +640,7 @@ export class GameSession {
       this.round = saved.round;
       this.scores = { ...saved.scores };
       this.tab = duplicate || !saved.tab ? TabLink.newToken() : saved.tab;
-      this.ticketWritten = false; // the next save writes this tab's own token
+      this.ticketWritten = false;
       this.startPresence();
 
       if (!started || saved.phase === "waiting") {
@@ -717,8 +653,6 @@ export class GameSession {
 
       const board = await this.api.board(saved.key);
 
-      // Still at the dice: show them again (same seed, same result).
-      // Otherwise rebuild the round from the board on the server.
       if (Helpers.isBoardEmpty(board) && saved.phase === "rolling") {
         this.startRolling(board);
       } else {
@@ -726,7 +660,6 @@ export class GameSession {
         this.first = this.dice.first;
         this.board = board;
         this.phase = "playing";
-        // The saved score already includes a finished round, so don't count it again
         this.counted = saved.phase === "finished"; 
         this.checkResult();
         this.publish();

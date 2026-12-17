@@ -69,7 +69,6 @@ export class DiceRoll {
     });
   }
 
-  // Which pips to light for each face, on a 3x3 grid (0-8, left to right, top to bottom)
   static get FACES() {
     return {
       1: [4],
@@ -91,7 +90,6 @@ export class DiceRoll {
     Object.values(this.players).forEach((player) => player.die.classList.toggle("spinning", spinning));
     clearInterval(this.spinTimer);
     if (spinning) {
-      // While spinning, flash random faces; the real result appears when it settles
       this.spinTimer = setInterval(() => {
         this.setFace("X", 1 + Math.floor(Math.random() * 6));
         this.setFace("O", 1 + Math.floor(Math.random() * 6));
@@ -99,7 +97,6 @@ export class DiceRoll {
     }
   }
 
-  // Keep every timer so hide() can cancel the whole animation
   later(ms, action) {
     this.timers.push(setTimeout(action, ms));
   }
@@ -135,8 +132,6 @@ export class DiceRoll {
     this.rollButton.focus();
   }
 
-  // After this player pressed ROLL in a 2-player game: the animation starts for
-  // both players together, once the opponent has pressed ROLL too.
   waiting(message) {
     this.message.textContent = message;
     this.rollButton.hidden = true;
@@ -149,8 +144,6 @@ export class DiceRoll {
     this.rollButton.hidden = true;
     Object.values(this.players).forEach((player) => player.die.classList.remove("blank"));
 
-    // Schedule every roll: each one spins, then settles on its faces.
-    // Ties roll again; the last roll shows who goes first.
     dice.attempts.forEach((attempt, i) => {
       const start = i * CONFIG.DICE_STEP_MS;
       const last = i === dice.attempts.length - 1;

@@ -1,11 +1,8 @@
-// Talks to the other tabs of this same browser (same page address), nothing to do with the server.
-// It is how a duplicated tab finds out about its twin, how a twin learns that the other one
-// was closed, and how both end together when one of them ends the game.
 const CHANNEL = "mario-ttt-tabs";
 
 export class TabLink {
   constructor() {
-    this.id = Math.random().toString(36).slice(2) + Date.now().toString(36); // this page load
+    this.id = Math.random().toString(36).slice(2) + Date.now().toString(36);
     this.handlers = {};
     this.channel = null;
     try {
@@ -40,8 +37,6 @@ export class TabLink {
     if (handler) handler(message);
   }
 
-  // Is another open tab already using this saved-session token? A reloaded tab keeps its token while
-  // its old page is gone, but a duplicated tab starts with a copy of it while the original is still open.
   isTokenLive(token, waitMs = 300) {
     if (!this.channel || !token) return Promise.resolve(false);
     return new Promise((resolve) => {

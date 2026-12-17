@@ -1,6 +1,3 @@
-/* Layout changes for different screen shapes. Sizes come from the variables in global.css. */
-
-/* ---------- Big screens: bigger text ---------- */
 @media (min-width: 700px) {
   .help-caption {
     display: block;
@@ -17,11 +14,6 @@
   }
 }
 
-/* ---------- Two columns: board left, title / scoreboard / buttons right ----------
-   Chosen by the SHAPE of the window, not just its width: any window that is not clearly
-   taller than it is wide (desktops, tablets turned sideways, phones on their side and
-   square windows) puts the board beside the controls, so the board keeps most of the space.
-   Tall windows (phones and tablets held upright) stack everything in one column. */
 @media (min-aspect-ratio: 9/10) and (min-width: 480px) {
   #game-page {
     display: grid;
@@ -57,22 +49,18 @@
   }
 }
 
-/* Short two-column windows: the corner help button would sit on the title plate, so the plate
-   gets narrower, evenly on both sides (it stays centred over the other panels) */
 @media (min-aspect-ratio: 9/10) and (min-width: 480px) and (max-height: 560px) {
   #game-page > .masthead {
     width: calc(100% - 112px);
   }
 }
 
-/* Squarish or small two-column windows: tighten the side panel so it always fits */
 @media (min-aspect-ratio: 9/10) and (min-width: 480px) and (max-height: 760px) {
   #game-page > .hud .panel small {
     display: none;
   }
 }
 
-/* ---------- Phones (portrait) ---------- */
 @media (max-width: 520px) {
   .panel {
     font-size: 0.6rem;
@@ -110,7 +98,6 @@
   }
 }
 
-/* Short phones: trim spacing so the whole game fits without scrolling */
 @media (max-width: 520px) and (max-height: 720px) {
   :root {
     --ground-height: 44px;
@@ -137,7 +124,6 @@
   }
 }
 
-/* ---------- Short screens (phone on its side, small windows) ---------- */
 @media (max-height: 560px) {
   :root {
     --ground-height: 28px;

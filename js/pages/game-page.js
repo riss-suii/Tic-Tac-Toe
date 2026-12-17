@@ -121,10 +121,8 @@ export class GamePage {
     }
   }
 
-  // Redraw everything from the latest snapshot (runs on every session change)
   update(snap) {
     this.lastSnap = snap;
-    // The finished popup waits a moment after each round; start that wait over for the next one
     if (snap.phase !== "finished") this.finishedRound = -1;
 
     this.room.update(snap);
@@ -141,7 +139,6 @@ export class GamePage {
     this.lastBoard = [...snap.board];
   }
 
-  // Compare with the previous board so a sound plays only for new marks
   playSounds(snap) {
     snap.board.forEach((tile, i) => {
       if (!tile || this.lastBoard[i]) return;
@@ -161,7 +158,6 @@ export class GamePage {
       this.diceRoll.hide();
       return;
     }
-    // New dice = new round: reset the dice screen and wait for ROLL
     if (snap.dice !== this.lastDice) {
       this.lastDice = snap.dice;
       this.rollPlayed = false;
@@ -175,13 +171,10 @@ export class GamePage {
         }
       });
     }
-    // In a 2-player game, pressed ROLL only means "ready": the animation starts
-    // for both players together once the opponent has pressed ROLL too.
     if (snap.rollPressed && !snap.rollStarted && !snap.vsBot && snap.role !== "spectator") {
       const opponent = Helpers.playerName(Helpers.otherTile(snap.myTile), snap.vsBot);
       this.diceRoll.waiting("YOU ROLLED! WAITING FOR " + opponent + "...");
     }
-    // Play the animation once per round, even though update runs many times
     if (snap.rollStarted && !this.rollPlayed) {
       this.rollPlayed = true;
       this.diceRoll.play({
@@ -230,7 +223,6 @@ export class GamePage {
     return "";
   }
 
-  // Only rebuild the popup when its key changes, so updates don't keep re-opening it
   renderModal(snap) {
     if (!snap) return;
     const popup = this.describeModal(snap);
@@ -245,7 +237,6 @@ export class GamePage {
     this.modal.show(popup.config);
   }
 
-  // Which popup to show. The order matters: the first match wins.
   describeModal(snap) {
     if (snap.phase === "lobby") return null;
     if (snap.phase === "ended") return this.endedPopup(snap);
@@ -287,13 +278,12 @@ export class GamePage {
   }
 
   finishedPopup(snap) {
-    // Wait a moment so players can see the winning line before the popup covers the board
     if (this.finishedRound !== snap.round) {
       this.finishedRound = snap.round;
       this.finishedReady = false;
       const round = snap.round;
       setTimeout(() => {
-        if (this.finishedRound !== round) return; // the game moved on while we waited
+        if (this.finishedRound !== round) return;
         this.finishedReady = true;
         this.renderModal(this.lastSnap);
       }, 1100);
@@ -385,7 +375,6 @@ export class GamePage {
     };
   }
 
-  // Score lines for the final popup, plus who won the whole match
   finalScore(snap) {
     const { X, O, D } = snap.scores;
     const name = (tile) => Helpers.playerName(tile, snap.vsBot);

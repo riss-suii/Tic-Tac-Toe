@@ -21,7 +21,7 @@ export class MoveRecorder {
   constructor(api, onError = () => {}) {
     this.api = api;
     this.onError = onError;
-    this.queue = Promise.resolve(); // keeps the moves in order
+    this.queue = Promise.resolve();
     this.game = this.load();
   }
 

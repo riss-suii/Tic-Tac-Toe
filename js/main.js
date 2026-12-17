@@ -18,7 +18,7 @@ class App {
     this.toast = new Toast();
     this.audio = new GameAudio();
     this.help = new HelpBlock(this.audio);
-    this.entering = false; // a create / join / watch request is in progress
+    this.entering = false;
     this.session = new GameSession(new ServerApi());
     this.lobby = new LobbyPage();
     const historyApi = new HistoryApi();
@@ -50,7 +50,6 @@ class App {
     this.lobby.onStartBot(() => this.startBot());
     this.lobby.onHistory(() => this.history.show());
 
-    // Sound can only start after a user gesture, so unlock it on the first click, tap or key
     const unlock = () => this.audio.unlock();
     ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
 
@@ -58,13 +57,10 @@ class App {
       this.showPage(snap.phase);
       this.recorder.observe(snap);
     });
-    // pagehide runs on refresh and on close: save the session and warn the other tabs of this player
     window.addEventListener("pagehide", () => this.session.leaveSilently());
-    // Back from the browser's back/forward cache: the page did not reload, so pick the game up again
     window.addEventListener("pageshow", (event) => {
       if (event.persisted) this.session.resume();
     });
-    // Coming back to a tab: check right away instead of waiting for the next tick
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) this.session.tick();
     });
@@ -72,7 +68,6 @@ class App {
     this.reconnect();
   }
 
-  // After a refresh, go straight back into the saved game
   async reconnect() {
     this.lobby.setBusy(true);
     try {
@@ -97,8 +92,6 @@ class App {
   }
 
   async enter(kind, rawKey) {
-    // The Enter key in the key field ignores the disabled buttons, so a second press would
-    // send the same request twice (and the second one would say the key is already in use)
     if (this.entering) return;
     const key = Helpers.normalizeKey(rawKey);
     if (!key) {

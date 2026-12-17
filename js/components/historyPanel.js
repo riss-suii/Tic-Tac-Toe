@@ -1,15 +1,15 @@
 import { CONFIG } from "../utils/config.js";
 import { Helpers } from "../utils/helpers.js";
+import { GameBoard } from "./gameboard.js";
 
 const MAX_GAMES = 10;
 const REPLAY_MS = 700;
 
-// Popup listing the saved games. Choosing one replays it move by move.
 export class HistoryPanel {
   constructor(api) {
     this.api = api;
     this.timer = null;
-    this.request = 0; // ignores replies that arrive after the view changed
+    this.request = 0;
     this.initializeElements();
     this.setAttributes();
     this.appendElements();
@@ -82,7 +82,6 @@ export class HistoryPanel {
     this.message("LOADING...");
 
     try {
-      // Mario plays in every game, so his games are all the games
       const ids = await this.api.playerGames(CONFIG.PLAYER_IDS.MARIO);
       const games = await Promise.all(
         ids.slice(-MAX_GAMES).reverse().map(({ gameid }) => this.api.gameMoves(gameid))
@@ -106,14 +105,20 @@ export class HistoryPanel {
     let result = "UNFINISHED";
     if (win) result = names[win.tile] + " WON";
     else if (Helpers.isFull(board)) result = "DRAW";
-    return { title: names.X + " VS " + names.O, result };
+    return {
+      title: names.X + " VS " + names.O,
+      result,
+      outcome: win ? names[win.tile].toLowerCase() : result.toLowerCase(),
+      winLine: win ? win.line : null,
+      vsBot: names.O === Helpers.playerName("O", true)
+    };
   }
 
   gameButton(moves) {
-    const { title, result } = this.describe(moves);
+    const { title, result, outcome } = this.describe(moves);
     const button = document.createElement("button");
     button.type = "button";
-    button.classList.add("btn", "green", "history-game");
+    button.classList.add("btn", "history-game", "result-" + outcome);
     button.textContent = title + " - " + result + " - " + moves[0].datesave.slice(0, 16);
     button.addEventListener("click", () => this.replay(moves));
     return button;
@@ -121,25 +126,27 @@ export class HistoryPanel {
 
   replay(moves) {
     this.reset();
-    const { title, result } = this.describe(moves);
+    const { title, result, winLine, vsBot } = this.describe(moves);
     this.title.textContent = title;
     this.backButton.hidden = false;
 
-    const grid = document.createElement("div");
-    grid.classList.add("history-board");
-    const cells = Array.from({ length: 9 }, () => document.createElement("span"));
-    grid.append(...cells);
+    const replayBoard = new GameBoard("history");
+    replayBoard.stage.classList.add("history-stage");
+    replayBoard.cells.forEach((cell) => (cell.disabled = true));
     const status = document.createElement("p");
-    this.body.replaceChildren(grid, status);
+    this.body.replaceChildren(replayBoard.stage, status);
 
+    const board = Helpers.emptyBoard();
     let step = 0;
     const next = () => {
       const move = moves[step++];
-      cells[move.location].textContent = move.symbol;
+      board[move.location] = move.symbol;
+      replayBoard.sync(board, vsBot);
       status.textContent = "MOVE " + step + "/" + moves.length + ": " + move.playerName;
       if (step === moves.length) {
         clearInterval(this.timer);
         status.textContent = result;
+        if (winLine) replayBoard.highlightWin(winLine);
       }
     };
     this.timer = setInterval(next, REPLAY_MS);
