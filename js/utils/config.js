@@ -3,20 +3,15 @@ export const CONFIG = {
   SERVER_URL: "",
 
   HISTORY_URL: "",
-  HISTORY_PATH: "/TicTacToeServer/api/v1",
+  HISTORY_PATH: "/tictactoeserver/api/v1",
 
-  MULTIPLAYER_PATH: "/TicTacToeServer/multiplayer",
-  PLAYER_IDS: {
-    MARIO: "3f0b6a52-1c1e-4b7a-9a51-5d2f0c8e1a01",
-    LUIGI: "3f0b6a52-1c1e-4b7a-9a51-5d2f0c8e1a02",
-    BOWSER: "3f0b6a52-1c1e-4b7a-9a51-5d2f0c8e1a03"
-  },
+  MULTIPLAYER_PATH: "/TicTacToeServer/tictactoeserver",
 
   POLL_MS: 1000,
   MISS_LIMIT: 3,
   REQUEST_TIMEOUT_MS: 5000,
-  SIBLING_GRACE_MS: 3500,
-  SIBLING_TIMEOUT_MS: 8000,
+  SIBLING_GRACE_MS: 1500,
+  SIBLING_TIMEOUT_MS: 3000,
   SLEEP_GAP_MS: 5000,
   DICE_SPIN_MS: 1100,
   DICE_STEP_MS: 2000,
