@@ -2,7 +2,6 @@ export class Toast {
   constructor() {
     this.initializeElements();
     this.setAttributes();
-    this.appendElements();
   }
 
   initializeElements() {
@@ -16,8 +15,6 @@ export class Toast {
     this.container.setAttribute("role", "status");
     this.container.setAttribute("aria-live", "polite");
   }
-
-  appendElements() {}
 
   show(message, type = "info") {
     this.container.textContent = message;

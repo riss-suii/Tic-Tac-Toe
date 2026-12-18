@@ -12,6 +12,7 @@ import { GameSession } from "./services/session.js";
 import { TabLink } from "./services/tabs.js";
 import { Assets } from "./utils/assets.js";
 import { Helpers } from "./utils/helpers.js";
+import { attemptAsync } from "./utils/safe.js";
 
 class App {
   constructor() {
@@ -65,7 +66,6 @@ class App {
     });
     window.addEventListener("pagehide", () => this.session.onPageHide());
     window.addEventListener("pageshow", (event) => {
-      // Cache restore: the frozen page already left its game on pagehide
       if (event.persisted) location.reload();
     });
     document.addEventListener("visibilitychange", () => {
@@ -77,13 +77,9 @@ class App {
 
   async reconnect() {
     this.lobby.setBusy(true);
-    try {
-      const reconnected = await this.session.tryReconnect();
-      if (reconnected) this.lobby.setKey(this.session.key);
-    } catch (error) {
-    } finally {
-      this.lobby.setBusy(false);
-    }
+    const reconnected = await attemptAsync(() => this.session.tryReconnect());
+    if (reconnected) this.lobby.setKey(this.session.key);
+    this.lobby.setBusy(false);
   }
 
   openHistory() {

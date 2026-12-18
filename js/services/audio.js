@@ -1,3 +1,5 @@
+import { attempt } from "../utils/safe.js";
+
 export class GameAudio {
   constructor() {
     this.storeKey = "marioTicTacToeMuted";
@@ -16,10 +18,7 @@ export class GameAudio {
 
   setMuted(muted) {
     this.muted = Boolean(muted);
-    try {
-      localStorage.setItem(this.storeKey, this.muted ? "1" : "0");
-    } catch (e) {
-    }
+    attempt(() => localStorage.setItem(this.storeKey, this.muted ? "1" : "0"));
     if (this.master) this.master.gain.value = this.muted ? 0 : 0.5;
   }
 

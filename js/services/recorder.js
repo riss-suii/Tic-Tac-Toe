@@ -1,4 +1,5 @@
 import { Helpers } from "../utils/helpers.js";
+import { attempt } from "../utils/safe.js";
 
 const STORE_KEY = "mario-ttt-record";
 const PLAYER_KEY = "mario-ttt-player-id";
@@ -53,9 +54,6 @@ export function localPlayerId() {
   }
 }
 
-// The game key and match a saved round belongs to, remembered locally (the
-// history service stores only the gameid), so the history page can group a
-// match's rounds under one entry
 export function gameInfoFor(gameid) {
   try {
     return (JSON.parse(sessionStorage.getItem(GAMES_KEY)) || {})[gameid] || null;
@@ -65,12 +63,11 @@ export function gameInfoFor(gameid) {
 }
 
 function rememberGame(gameid, info) {
-  try {
+  attempt(() => {
     const games = JSON.parse(sessionStorage.getItem(GAMES_KEY)) || {};
     games[gameid] = info;
     sessionStorage.setItem(GAMES_KEY, JSON.stringify(games));
-  } catch (error) {
-  }
+  });
 }
 
 function timestamp(date = new Date()) {
@@ -98,10 +95,6 @@ export class MoveRecorder {
     const diverged = game && game.round === snap.round &&
       game.board.some((tile, i) => tile && tile !== snap.board[i]);
 
-    // A new match gets the next per-room match number (both frontends count
-    // alike). Each ROUND is its own saved game: the history service refuses a
-    // block used twice in one gameid and rounds reuse blocks, so the gameid is
-    // key + match + round and the history page groups the rounds again.
     const fresh = !game || game.room !== room || diverged;
     if (fresh || game.round !== snap.round) {
       const match = fresh ? this.nextMatch(room) : game.match || 1;
@@ -140,26 +133,16 @@ export class MoveRecorder {
   }
 
   nextMatch(room) {
-    let counters = {};
-    try {
-      counters = JSON.parse(sessionStorage.getItem(COUNTER_KEY)) || {};
-    } catch (error) {
-    }
+    const counters = attempt(() => JSON.parse(sessionStorage.getItem(COUNTER_KEY)), null) || {};
     const match = (counters[room] || 0) + 1;
     counters[room] = match;
-    try {
-      sessionStorage.setItem(COUNTER_KEY, JSON.stringify(counters));
-    } catch (error) {
-    }
+    attempt(() => sessionStorage.setItem(COUNTER_KEY, JSON.stringify(counters)));
     return match;
   }
 
   store(game) {
     this.game = game;
-    try {
-      sessionStorage.setItem(STORE_KEY, JSON.stringify(game));
-    } catch (error) {
-    }
+    attempt(() => sessionStorage.setItem(STORE_KEY, JSON.stringify(game)));
   }
 
   load() {

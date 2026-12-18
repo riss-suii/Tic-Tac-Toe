@@ -1,6 +1,7 @@
 import { CONFIG } from "../utils/config.js";
 import { Dice } from "../utils/dice.js";
 import { Helpers } from "../utils/helpers.js";
+import { attempt, attemptAsync } from "../utils/safe.js";
 import { Ticker } from "../utils/ticker.js";
 import { BowserBot } from "./bot.js";
 import { TabLink } from "./tabs.js";
@@ -231,10 +232,7 @@ export class GameSession {
     clearTimeout(this.rollTimer);
     clearTimeout(this.rollStartTimer);
     this.tabs.send({ type: "ended", seat: this.seat(), reason });
-    try {
-      await this.api.reset(key);
-    } catch {
-    }
+    await attemptAsync(() => this.api.reset(key));
     this.end(reason, false);
   }
 
@@ -327,9 +325,6 @@ export class GameSession {
     this.missCount = 0;
   }
 
-  // Reads the rematch/leave signals the other player sent through the history
-  // service. It never joins a game on its own: a rematch invite is only shown,
-  // and the player chooses REMATCH or EXIT in the popup.
   async checkSignals() {
     if (!this.historyApi || !this.playerId || this.vsBot || this.role === "spectator") return;
     if (!this.key || !this.round || this.signalsBusy) return;
@@ -340,8 +335,8 @@ export class GameSession {
     const key = this.key;
     const round = this.round;
     try {
-      const state = await this.historyApi.signals(key, round);
-      if (key !== this.key || round !== this.round || this.phase === "ended") return;
+      const state = await attemptAsync(() => this.historyApi.signals(key, round));
+      if (!state || key !== this.key || round !== this.round || this.phase === "ended") return;
       const fromOpponent = (list) => (list || []).filter((id) => id !== this.playerId);
       if (fromOpponent(state.leave).length) {
         this.end("OPPONENT_LEFT");
@@ -351,7 +346,6 @@ export class GameSession {
         this.rematchInvite = true;
         this.publish();
       }
-    } catch (error) {
     } finally {
       this.signalsBusy = false;
     }
@@ -360,11 +354,9 @@ export class GameSession {
   async sendSignal(type) {
     if (!this.historyApi || !this.playerId || this.vsBot || this.role === "spectator") return;
     if (!this.key || !this.round) return;
-    try {
-      if (type === "rematch") await this.historyApi.signalRematch(this.key, this.playerId, this.round);
-      else await this.historyApi.signalLeave(this.key, this.playerId, this.round);
-    } catch (error) {
-    }
+    await attemptAsync(() => type === "rematch"
+      ? this.historyApi.signalRematch(this.key, this.playerId, this.round)
+      : this.historyApi.signalLeave(this.key, this.playerId, this.round));
   }
 
   acceptRematch() {
@@ -536,7 +528,12 @@ export class GameSession {
     this.publish();
 
     try {
-      await this.api.move(this.key, this.myTile, y, x);
+      const accepted = await this.api.move(this.key, this.myTile, y, x);
+      if (!accepted) {
+        this.board[index] = null;
+        this.publish();
+        return { ok: false, reason: "TAKEN" };
+      }
       this.locked = false;
       this.checkResult();
       this.publish();
@@ -608,13 +605,12 @@ export class GameSession {
     this.locked = true;
     this.stopPolling();
 
-    try {
-      if (this.isPlayer() && key && !alreadyOver) {
+    if (this.isPlayer() && key && !alreadyOver) {
+      await attemptAsync(async () => {
         await this.sendSignal("leave");
         this.tabs.send({ type: "ended", seat: this.seat(), reason: "YOU_LEFT" });
         await this.api.reset(key);
-      }
-    } catch {
+      });
     }
 
     this.clearSession();
@@ -645,7 +641,7 @@ export class GameSession {
     const online = ["host", "guest", "spectator"].includes(this.role);
     if (!online || !this.key || this.phase === "lobby" || this.phase === "ended") return;
     if (this.ticketWritten && !this.ticketIntact()) return;
-    try {
+    attempt(() => {
       sessionStorage.setItem(SESSION_KEY, JSON.stringify({
         key: this.key,
         role: this.role,
@@ -657,8 +653,7 @@ export class GameSession {
         savedAt: Date.now()
       }));
       this.ticketWritten = true;
-    } catch {
-    }
+    });
   }
 
   loadSession() {
@@ -675,10 +670,7 @@ export class GameSession {
   }
 
   clearSession() {
-    try {
-      sessionStorage.removeItem(SESSION_KEY);
-    } catch {
-    }
+    attempt(() => sessionStorage.removeItem(SESSION_KEY));
   }
 
   async tryReconnect() {
@@ -726,7 +718,7 @@ export class GameSession {
         this.first = this.dice.first;
         this.board = board;
         this.phase = "playing";
-        this.counted = saved.phase === "finished"; 
+        this.counted = saved.phase === "finished";
         this.checkResult();
         this.publish();
       }

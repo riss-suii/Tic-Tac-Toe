@@ -61,7 +61,7 @@ export class ServerApi {
 
   async move(key, tile, y, x) {
     const reply = await this.call("move", { key, tile, y, x });
-    if (reply === REPLY.TAKEN) throw new Error("BLOCK ALREADY TAKEN");
+    return reply !== REPLY.TAKEN;
   }
 
   async reset(key) {

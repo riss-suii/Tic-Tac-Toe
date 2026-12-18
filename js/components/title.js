@@ -17,7 +17,7 @@ export class Title {
   setAttributes() {
     this.container.classList.add("masthead");
     this.superText.classList.add("r");
-    this.superText.textContent = "Super"
+    this.superText.textContent = "Super";
     this.marioText.classList.add("g");
     this.marioText.textContent = "Mario";
     this.gameText.classList.add("p");

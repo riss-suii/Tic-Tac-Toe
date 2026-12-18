@@ -151,9 +151,6 @@ export class HistoryPanel {
     }
   }
 
-  // Each round is saved as its own game (the service refuses a repeated
-  // block within one gameid), so rounds of the same match are grouped again
-  // here by the game key and match number this tab remembered when saving.
   groupMatches(summaries) {
     const matches = new Map();
     for (const summary of [...summaries].sort((a, b) => String(a.startedAt).localeCompare(String(b.startedAt)))) {
@@ -186,7 +183,6 @@ export class HistoryPanel {
     return [...matches.values()];
   }
 
-  // One match, many saved rounds: merge them back in play order.
   mergeRounds(histories) {
     const rounds = [];
     const players = new Map();

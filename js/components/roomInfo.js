@@ -4,7 +4,8 @@ export class RoomInfo {
     this.setAttributes();
     this.appendElements();
   }
-  initializeElements () {
+
+  initializeElements() {
     this.container = document.createElement("div");
     this.keyLabel = document.createElement("span");
     this.roleLabel = document.createElement("span");

@@ -87,7 +87,8 @@ export class GamePage {
     }
 
     const result = await this.session.move(index);
-    if (!result.ok && result.reason === "NETWORK") this.toast.show("COULDN'T SEND YOUR MOVE. TRY AGAIN.", "error");
+    if (result.reason === "TAKEN") this.reject(index, "THAT BLOCK IS ALREADY HIT! PICK ANOTHER.");
+    else if (result.reason === "NETWORK") this.toast.show("COULDN'T SEND YOUR MOVE. TRY AGAIN.", "error");
   }
 
   reject(index, message) {

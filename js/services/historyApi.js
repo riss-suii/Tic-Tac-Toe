@@ -1,7 +1,6 @@
 import { CONFIG } from "../utils/config.js";
 import { Helpers } from "../utils/helpers.js";
 
-
 function toHistory(gameid, moves) {
   const ordered = [...moves].sort((a, b) => String(a.datesave).localeCompare(String(b.datesave)));
   const nameOf = (symbol) => ordered.find((move) => move.symbol === symbol)?.playerName;
@@ -107,8 +106,6 @@ export class HistoryApi {
     if (!response.ok) throw new Error("Save failed: " + response.status);
   }
 
-  // Press ROLL for this key and round: WAIT until the other player has also
-  // pressed, then GO with the shared delay/start time for both animations.
   async rollDice(key, tile, round) {
     const response = await this.request("/dice/roll", {
       method: "POST",

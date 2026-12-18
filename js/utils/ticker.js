@@ -41,8 +41,4 @@ export class Ticker {
     if (this.interval) clearInterval(this.interval);
     this.interval = null;
   }
-
-  get running() {
-    return Boolean(this.worker || this.interval);
-  }
 }

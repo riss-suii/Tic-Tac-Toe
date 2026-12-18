@@ -1,3 +1,5 @@
+import { attempt } from "../utils/safe.js";
+
 const CHANNEL = "mario-ttt-tabs";
 
 export class TabLink {
@@ -25,10 +27,7 @@ export class TabLink {
 
   send(message) {
     if (!this.channel) return;
-    try {
-      this.channel.postMessage({ ...message, from: this.id });
-    } catch (error) {
-    }
+    attempt(() => this.channel.postMessage({ ...message, from: this.id }));
   }
 
   receive(message) {

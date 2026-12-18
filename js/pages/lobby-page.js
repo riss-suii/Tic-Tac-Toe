@@ -131,7 +131,7 @@ export class LobbyPage {
 
   getKey() {
     return this.keyInput.value;
- }
+  }
 
   setKey(key) {
     this.keyInput.value = key;
@@ -156,13 +156,13 @@ export class LobbyPage {
     this.historyButton.addEventListener("click", handler);
   }
 
-  onStartBot(handler){
+  onStartBot(handler) {
     this.startBotButton.addEventListener("click", handler);
   }
 
   setBusy(busy) {
     [this.createButton, this.joinButton, this.watchButton, this.autoButton].forEach((button) => {
-        button.disabled = busy;
+      button.disabled = busy;
     });
   }
 
@@ -177,9 +177,9 @@ export class LobbyPage {
   render(target) {
     const parent = document.getElementById(target);
     if (parent) {
-        parent.append(this.shell);
+      parent.append(this.shell);
     } else {
-        console.error("Target element not found");
+      console.error("Target element not found");
     }
   }
 }
