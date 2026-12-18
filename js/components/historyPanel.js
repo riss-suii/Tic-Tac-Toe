@@ -1,4 +1,4 @@
-import { gameKeyFor, localPlayerId } from "../services/recorder.js";
+import { gameInfoFor, localPlayerId } from "../services/recorder.js";
 import { Helpers } from "../utils/helpers.js";
 import { GameBoard } from "./gameboard.js";
 
@@ -144,11 +144,68 @@ export class HistoryPanel {
       const summaries = await this.api.playerGames(localPlayerId());
       if (request !== this.request) return;
       if (!summaries.length) return this.message("NO SAVED GAMES YET.");
-      const buttons = summaries.reverse().map((summary) => this.gameButton(summary));
-      this.body.replaceChildren(...buttons);
+      const matches = this.groupMatches(summaries).reverse();
+      this.body.replaceChildren(...matches.map((match) => this.gameButton(match)));
     } catch (error) {
       if (request === this.request) this.message("CANNOT LOAD HISTORY. IS THE WEB SERVICE RUNNING?");
     }
+  }
+
+  // Each round is saved as its own game (the service refuses a repeated
+  // block within one gameid), so rounds of the same match are grouped again
+  // here by the game key and match number this tab remembered when saving.
+  groupMatches(summaries) {
+    const matches = new Map();
+    for (const summary of [...summaries].sort((a, b) => String(a.startedAt).localeCompare(String(b.startedAt)))) {
+      const info = gameInfoFor(summary.gameid);
+      const key = info ? info.room + "|" + info.match : summary.gameid;
+      if (!matches.has(key)) {
+        matches.set(key, {
+          key, gameKey: info && info.room !== "bot" ? info.room : "", gameids: [],
+          nameX: summary.nameX, nameO: summary.nameO, roundCount: 0, xWins: 0, oWins: 0, draws: 0,
+          startedAt: summary.startedAt, endedAt: summary.endedAt
+        });
+      }
+      const match = matches.get(key);
+      match.gameids.push(summary.gameid);
+      match.roundCount += summary.roundCount || 0;
+      match.xWins += summary.xWins || 0;
+      match.oWins += summary.oWins || 0;
+      match.draws += summary.draws || 0;
+      match.nameX = match.nameX || summary.nameX;
+      match.nameO = match.nameO || summary.nameO;
+      if (String(summary.startedAt) < String(match.startedAt)) match.startedAt = summary.startedAt;
+      if (String(summary.endedAt) > String(match.endedAt)) match.endedAt = summary.endedAt;
+    }
+    for (const match of matches.values()) {
+      match.outcome = match.xWins > match.oWins ? "X"
+        : match.oWins > match.xWins ? "O"
+        : match.roundCount && match.draws === match.roundCount ? "DRAW"
+        : null;
+    }
+    return [...matches.values()];
+  }
+
+  // One match, many saved rounds: merge them back in play order.
+  mergeRounds(histories) {
+    const rounds = [];
+    const players = new Map();
+    let startedAt = null, endedAt = null, draws = 0;
+    for (const history of histories) {
+      for (const round of history.rounds) {
+        rounds.push({ ...round, round: rounds.length + 1 });
+        if (round.draw) draws++;
+      }
+      for (const player of history.players) {
+        const merged = players.get(player.symbol) || { symbol: player.symbol, playerName: player.playerName, wins: 0 };
+        merged.wins += player.wins || 0;
+        merged.playerName = merged.playerName || player.playerName;
+        players.set(player.symbol, merged);
+      }
+      if (!startedAt || String(history.startedAt) < startedAt) startedAt = history.startedAt;
+      if (!endedAt || String(history.endedAt) > endedAt) endedAt = history.endedAt;
+    }
+    return { gameid: "", players: [...players.values()], rounds, roundCount: rounds.length, draws, startedAt, endedAt };
   }
 
   outcomeText(summary) {
@@ -165,50 +222,53 @@ export class HistoryPanel {
     return "";
   }
 
-  gameButton(summary) {
-    const nameX = summary.nameX || "X";
-    const nameO = summary.nameO || "O";
+  gameButton(match) {
+    const nameX = match.nameX || "X";
+    const nameO = match.nameO || "O";
     const button = document.createElement("button");
     button.type = "button";
     button.classList.add("btn", "history-game");
-    const stripe = this.stripeClass(summary);
+    const stripe = this.stripeClass(match);
     if (stripe) button.classList.add(stripe);
 
     button.append(this.span("history-line", nameX + " VS " + nameO));
-    const gameKey = gameKeyFor(summary.gameid);
-    if (gameKey) button.append(this.span("history-line", "GAME KEY: " + gameKey));
-    button.append(this.span("history-line", this.outcomeText(summary)));
+    if (match.gameKey) button.append(this.span("history-line", "GAME KEY: " + match.gameKey));
+    button.append(this.span("history-line", this.outcomeText(match)));
 
-    const rounds = summary.roundCount || 0;
+    const rounds = match.roundCount || 0;
     if (rounds) {
       button.append(this.span("history-line",
-        rounds + (rounds === 1 ? " ROUND" : " ROUNDS") + " · " + nameX + " " + (summary.xWins || 0) +
-        " - " + (summary.oWins || 0) + " " + nameO + (summary.draws ? " · " + summary.draws + " DRAW" + (summary.draws === 1 ? "" : "S") : "")));
+        rounds + (rounds === 1 ? " ROUND" : " ROUNDS") + " · " + nameX + " " + (match.xWins || 0) +
+        " - " + (match.oWins || 0) + " " + nameO + (match.draws ? " · " + match.draws + " DRAW" + (match.draws === 1 ? "" : "S") : "")));
     }
 
-    const started = this.dateLine("STARTED ", summary.startedAt);
+    const started = this.dateLine("STARTED ", match.startedAt);
     if (started) button.append(started);
-    if (summary.endedAt && summary.endedAt !== summary.startedAt) {
-      const ended = this.dateLine("ENDED ", summary.endedAt);
+    if (match.endedAt && match.endedAt !== match.startedAt) {
+      const ended = this.dateLine("ENDED ", match.endedAt);
       if (ended) button.append(ended);
     }
 
-    button.addEventListener("click", () => this.openGame(summary.gameid, nameX + " VS " + nameO));
+    button.addEventListener("click", () => this.openMatch(match));
     return button;
   }
 
-  async openGame(gameid, fallbackTitle) {
+  async openMatch(match) {
     const request = this.reset();
     this.view = "game";
-    this.title.textContent = fallbackTitle;
+    this.title.textContent = (match.nameX || "X") + " VS " + (match.nameO || "O");
     this.backButton.hidden = false;
     this.message("LOADING...");
 
     try {
-      const history = await this.api.gameHistory(gameid);
+      const histories = [];
+      for (const gameid of match.gameids) {
+        const history = await this.api.gameHistory(gameid);
+        if (history) histories.push(history);
+      }
       if (request !== this.request) return;
-      if (!history || !history.rounds || !history.rounds.length) return this.message("NO SAVED MOVES FOR THIS GAME.");
-      this.showGame(history);
+      if (!histories.length) return this.message("NO SAVED MOVES FOR THIS GAME.");
+      this.showGame(this.mergeRounds(histories), match.gameKey);
     } catch (error) {
       if (request === this.request) this.message("CANNOT LOAD THIS GAME. IS THE WEB SERVICE RUNNING?");
     }
@@ -225,14 +285,13 @@ export class HistoryPanel {
     return "UNFINISHED";
   }
 
-  showGame(history) {
+  showGame(history, gameKey = "") {
     const nameX = this.playerName(history, "X");
     const nameO = this.playerName(history, "O");
     this.title.textContent = nameX + " VS " + nameO;
 
     const meta = document.createElement("div");
     meta.classList.add("history-meta");
-    const gameKey = gameKeyFor(history.gameid);
     if (gameKey) meta.append(this.span("history-line", "GAME KEY: " + gameKey));
     const started = this.dateLine("STARTED ", history.startedAt);
     if (started) meta.append(started);

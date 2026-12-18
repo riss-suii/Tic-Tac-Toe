@@ -1,21 +1,16 @@
 import { CONFIG } from "../utils/config.js";
 
-// Replies of the servlet that the game has to recognise
 const REPLY = {
   NOT_STARTED: "[GAME NOT YET STARTED]",
   ALREADY_STARTED: "[GAME ALREADY STARTED]",
   TAKEN: "[TAKEN]"
 };
 
-// The five servlet endpoints and nothing else. `key` is the shared game id
-// both players use (a different id is a different game on the backend).
 export class ServerApi {
   constructor(base = ServerApi.defaultBase()) {
     this.base = base.replace(/\/$/, "");
   }
 
-  // The servlet lives on the same host as the page, so other devices that open
-  // the game by the PC's IP also reach the servlet on that IP
   static defaultBase() {
     if (CONFIG.SERVER_URL) return CONFIG.SERVER_URL;
     if (window.location.pathname.split("/")[1] === "tictactoeserver") return CONFIG.MULTIPLAYER_PATH;
@@ -24,8 +19,6 @@ export class ServerApi {
     return protocol + "//" + (hostname || "localhost") + ":" + CONFIG.SERVER_PORT + CONFIG.MULTIPLAYER_PATH;
   }
 
-  // Times out so one lost reply can't block the polling. ignoreStatus treats an
-  // error status as an empty reply; keepalive survives the page unloading.
   async call(action, params, { ignoreStatus = false, keepalive = false } = {}) {
     let response;
     try {
@@ -44,7 +37,6 @@ export class ServerApi {
     return (await response.text()).trim();
   }
 
-  // Take a seat: the first caller gets X, the second O (and starts the game)
   async createGame(key) {
     const reply = await this.call("createGame", { key });
     if (reply === "X" || reply === "O") return { ok: true, tile: reply };
@@ -52,12 +44,10 @@ export class ServerApi {
     throw new Error("UNEXPECTED SERVER REPLY: " + reply);
   }
 
-  // true once both players are in; false for a waiting game and for none
   async check(key) {
     return (await this.call("check", { key })) === "true";
   }
 
-  // The board comes as "X::O::::::": each tile followed by ":", row by row
   async board(key) {
     const reply = await this.call("board", { key });
     if (reply === REPLY.NOT_STARTED) throw new Error("GAME NOT YET STARTED");
@@ -74,7 +64,6 @@ export class ServerApi {
     if (reply === REPLY.TAKEN) throw new Error("BLOCK ALREADY TAKEN");
   }
 
-  // Removing a game that doesn't exist is not an error
   async reset(key) {
     await this.call("reset", { key }, { ignoreStatus: true, keepalive: true });
   }

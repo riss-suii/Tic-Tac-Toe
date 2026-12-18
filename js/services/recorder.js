@@ -3,7 +3,7 @@ import { Helpers } from "../utils/helpers.js";
 const STORE_KEY = "mario-ttt-record";
 const PLAYER_KEY = "mario-ttt-player-id";
 const COUNTER_KEY = "mario-ttt-match-counters";
-const KEYS_KEY = "mario-ttt-game-keys";
+const GAMES_KEY = "mario-ttt-saved-games";
 let fallbackPlayerId = "";
 
 function formatId(bytes) {
@@ -18,7 +18,6 @@ function newId() {
   return formatId(bytes);
 }
 
-// Deterministic UUID for a seed, so both players derive the same gameid
 function idFromSeed(text) {
   const bytes = new Uint8Array(16);
   for (let part = 0; part < 4; part++) {
@@ -40,9 +39,6 @@ function idFromSeed(text) {
   return formatId(bytes);
 }
 
-// This player's own UUID, generated once per tab and kept in sessionStorage:
-// a reload or duplicated tab keeps it, another tab (the other player) gets
-// a different one. It identifies the player, not their character.
 export function localPlayerId() {
   try {
     let id = sessionStorage.getItem(PLAYER_KEY);
@@ -57,22 +53,22 @@ export function localPlayerId() {
   }
 }
 
-// The game key a saved game was played under, remembered locally (the
-// history service stores only the gameid)
-export function gameKeyFor(gameid) {
+// The game key and match a saved round belongs to, remembered locally (the
+// history service stores only the gameid), so the history page can group a
+// match's rounds under one entry
+export function gameInfoFor(gameid) {
   try {
-    return (JSON.parse(sessionStorage.getItem(KEYS_KEY)) || {})[gameid] || "";
+    return (JSON.parse(sessionStorage.getItem(GAMES_KEY)) || {})[gameid] || null;
   } catch (error) {
-    return "";
+    return null;
   }
 }
 
-function rememberGameKey(gameid, room) {
-  if (!room || room === "bot") return;
+function rememberGame(gameid, info) {
   try {
-    const keys = JSON.parse(sessionStorage.getItem(KEYS_KEY)) || {};
-    keys[gameid] = room;
-    sessionStorage.setItem(KEYS_KEY, JSON.stringify(keys));
+    const games = JSON.parse(sessionStorage.getItem(GAMES_KEY)) || {};
+    games[gameid] = info;
+    sessionStorage.setItem(GAMES_KEY, JSON.stringify(games));
   } catch (error) {
   }
 }
@@ -101,27 +97,29 @@ export class MoveRecorder {
     let game = this.game;
     const diverged = game && game.round === snap.round &&
       game.board.some((tile, i) => tile && tile !== snap.board[i]);
+
     // A new match gets the next per-room match number (both frontends count
-    // alike); all its rounds share ONE gameid: key + match, never the round
+    // alike). Each ROUND is its own saved game: the history service refuses a
+    // block used twice in one gameid and rounds reuse blocks, so the gameid is
+    // key + match + round and the history page groups the rounds again.
     const fresh = !game || game.room !== room || diverged;
     if (fresh || game.round !== snap.round) {
       const match = fresh ? this.nextMatch(room) : game.match || 1;
       game = {
         room,
         match,
-        gameid: idFromSeed(room + "|" + match),
+        gameid: idFromSeed(room + "|" + match + "|" + snap.round),
         round: snap.round,
         board: Helpers.emptyBoard(),
         botId: snap.vsBot ? (fresh ? newId() : game.botId || newId()) : ""
       };
-      rememberGameKey(game.gameid, room);
+      rememberGame(game.gameid, { room, match, round: snap.round });
     }
 
     snap.board.forEach((tile, location) => {
       if (!tile || game.board[location]) return;
       game.board[location] = tile;
-      // Each player records only their own moves (exactly once); a solo
-      // player also records Bowser's, under the bot's own generated UUID
+
       if (tile === snap.myTile || snap.vsBot) this.save(game, tile, location, snap);
     });
     this.store(game);
