@@ -35,55 +35,45 @@ Then open http://localhost:8080/<application-context-root>.
 
 Both players go through a multiplayer servlet, so they can use different browsers and devices.
 
-**Connected mode (recommended):** the game is bundled into the TicTacToe web service WAR
-(`src/main/webapp`), which also provides the multiplayer servlet. Deploy that one WAR and
-open `http://<host>:8080/tictactoeserver/index.html` on both devices — no separate course
-servlet or docroot copy is needed. When the page comes from that WAR, the game uses the
-same-origin `/tictactoeserver/multiplayer` endpoints for 2-player and
-`/tictactoeserver/api/v1` for history. Run it with `./mvnw clean package payara-micro:start`
-in the web service folder (`JAVA_HOME` set), or deploy the WAR to a standalone Payara.
-After editing this folder, refresh the copies in the WAR with
-`powershell -ExecutionPolicy Bypass -File .\sync-frontend.ps1` in the web service folder.
+Online play uses the multiplayer servlet in the course's `TicTacToeServer.war`
+(`/TicTacToeServer/tictactoeserver`, port 8080). Move history uses the separate
+[Tic Tac Toe web service](https://github.com/riss-suii/Tic-Tac-Toe-WebService)
+(`/tictactoeserver/api/v1`). Deploy both on the same Payara; the paths differ only in
+letter case, and Payara treats them as different applications.
 
-**Separate mode:** served on its own (e.g. a static file server, or copied into Payara's
-docroot), the game talks to the web service WAR's multiplayer servlet on the page's host
-at port 8080 (`http://<page host>:8080/tictactoeserver/multiplayer`) — so the WAR still
-has to be deployed/running there, but the page itself does not have to come from it.
-
-The game uses these endpoints (all `GET`, under `<multiplayer base>/`):
+The game uses only these five endpoints (all `GET`, under `<multiplayer base>/`), with exactly the parameters shown. `ServerApi` (`js/services/serverApi.js`) exposes nothing else, and the session never calls the server directly.
 
 | Endpoint | Parameters | Used for |
 | --- | --- | --- |
-| `createGame` | `key` | Take a seat: the first caller gets `X`, the second gets `O` (and starts the game). The seat's token comes back in the `X-Seat-Token` response header |
-| `status` | `key`, `tile`, `token` | The server's word on the game for this seat (`WAITING`, `PLAYING`, `OPPONENT_DISCONNECTED`, `DISCONNECTED`, ...). Polled every tick; with a seat it is also the heartbeat that keeps the seat alive |
-| `leave` | `key`, `tile`, `token` | This seat left: the server ends the game, tells the opponent, and refuses this seat back in |
-| `rematch` | `key`, `tile`, `token` | Ask for another round on the finished board; the server clears the board once both seats have asked |
-| `move` | `key`, `tile`, `y`, `x`, `token` | Add a move |
-| `reset` | `key` | Remove the game (legacy cleanup; leaving is `leave`, a rematch is `rematch`) |
-| `check` | `key` | `true` once the game has two players and has not ended |
-| `board` | `key`, `tile`, `token` | Read the board |
-| `roll` | `key`, `tile`, `token` | Sync the dice animation: `WAIT` until both players pressed ROLL, then `GO:<ms>` to start together |
+| `createGame` | `key=yourId` | Take a seat in the game with this id: the first caller gets `X`, the second gets `O` (and starts the game); a third caller is answered `[GAME ALREADY STARTED]` |
+| `move` | `key=yourId&tile=playerTile&y=yPos&x=xPos` | Add a move (`[TAKEN]` if the block is already hit) |
+| `reset` | `key=yourId` | Remove the game with this id (`[EXIT]`, or `[NO GAME TO RESET]` if there was none) |
+| `check` | `key=yourId` | `true` once the game with this id has both players; `false` while waiting for player 2 and when no such game exists |
+| `board` | `key=yourId` | The board, e.g. `X::O::::::`; `[GAME NOT YET STARTED]` until both players are in |
 
-For separate mode:
+`key` is the shared game id shown in the lobby as the game key: both players use the **same** id, because a different id is a different game on the backend (both callers would get `X` and neither game would ever start). The backend gives each player a different seat instead — the first caller is `X`, the second is `O` — and the frontend keeps that per-player seat locally as `<key>|<tile>` (see `GameSession.seat()`).
 
-1. Deploy the web service WAR on Payara (port 8080) and start the domain — it provides both the multiplayer servlet and the history API. A separately served page can reach it because the servlet answers CORS `*`.
+**Duplicate ids are checked against the backend before a game is created.** `check` alone cannot spot a waiting game (it answers `false` for waiting and for missing alike), so creating is: `check(key)` — `true` means a game with this id already started, so the id is in use; otherwise `createGame(key)` — `X` means the id was free, `O` means a waiting game with this id already exists in the backend, so the seat just taken is undone (`reset` + `createGame` again, which leaves the waiting host waiting) and the id is reported as in use. **JOIN** is the mirror image: it takes the `O` seat, and removes the empty game again if it got `X` (nobody was waiting). **WATCH** only works once `check` is `true`.
+
+To run it:
+
+1. Deploy `TicTacToeServer.war` (multiplayer) and the web service WAR (history) on Payara, port 8080, and start the domain.
 2. Serve this folder over HTTP (e.g. copy it into Payara's docroot, or any static server) and open `http://<host>:<port>/<folder>/index.html`.
 3. On another device on the same Wi-Fi, open the same address with this PC's IP. Allow the ports through the firewall.
 
-2-player needs the updated web service WAR: the seat tokens, `status` heartbeat and `leave` live there, and the page believes the server's verdict instead of guessing locally. Point `SERVER_URL` in `js/utils/config.js` at another running WAR's multiplayer base if needed; the old course servlet no longer works for 2-player.
+### Leaving, rematches and reloads with five endpoints
 
-### Disconnects, decided by the server
+There is no `status` endpoint and no heartbeat: the servlet only knows the endpoints in the table above, so leaving and rematches are built from `check`, `board`, `createGame` and `reset`.
 
-- Each seat gets a token from `createGame` and proves it on every seat call. The session polls `status` with its seat every tick, which is also the heartbeat.
-- If a seat goes silent longer than the server's `multiplayer.disconnect.timeout.ms` (tab closed, connection lost, crash), the **server** marks it disconnected and ends the game: the opponent is told "OPPONENT DISCONNECTED", the disconnected seat is told "DISCONNECTED" and cannot come back — `createGame` for that key answers `[GAME ENDED]` while the ended game is retained. A quick reload inside the timeout still reconnects, because the seat was never marked disconnected.
-- **EXIT GAME** (and a lost or duplicated tab) calls `leave`, so the opponent is told "OPPONENT LEFT" right away — distinct from a disconnect and from a rematch request (`rematch`, after a finished round; the other seat's `status` is then `REMATCH_REQUESTED`).
-- `check` still answers `false` both for a game waiting for player 2 and for one that doesn't exist, so **JOIN** simply tries to take the second seat (and removes the empty game again if nobody was waiting), and **WATCH** only works on a game that already has two players. A spectator's `status` turns into `ENDED` when a player disconnects or leaves.
-- Both players get the same dice from the shared key and round number. Pressing ROLL tells the server (`roll`), and the animation starts on both screens together once both players have pressed; after `ROLL_SYNC_TIMEOUT_MS` without the opponent pressing, it rolls anyway instead of waiting forever. If the roll call itself fails (network), the roll still plays locally rather than stalling the game; a server *ended* reply is never rolled over.
+- **EXIT GAME** (and a lost or duplicated tab, or a cleared saved session) calls `reset`, removing the game on the server. The opponent polls `check` every tick; while a round is on, `false` for `MISS_LIMIT` polls in a row means the game is gone, so the opponent is told "OPPONENT LEFT" (a spectator is told the game ended).
+- **Closing or reloading a tab leaves the game.** On `pagehide`, a player's tab sends `reset` for its game id (waiting or in play) with `fetch` keepalive so the request survives the unload, tells any other tabs of the same player it has ended, and clears its saved session — a spectator's tab never sends `reset`. A page restored from the back/forward cache (`pageshow` with `persisted`) reloads fresh into the lobby rather than resuming the frozen page. Closing and reloading cannot be told apart at `pagehide`, so leaving wins over rejoining: a reload ends the game for both players, exactly like closing the tab. What still cannot be detected is a crash or kill that never fires `pagehide` (and no heartbeat ever reaches the server) — then the game stays on the server and the opponent keeps waiting on the last board, unless another tab of the same player notices the silence (see Tabs below).
+- **Rematch:** pressing PLAY AGAIN checks the game. If the finished game is still on the server, it is removed (`reset`) and a fresh waiting game is created for the opponent to join; if the opponent already asked, their waiting game is taken instead (seat `O`). An exit and a rematch request both make `check` turn `false` on a finished board, so the other player does not guess: after `MISS_LIMIT` failed checks it probes with `createGame` — `O` means a waiting rematch game was there to join (the next round starts), `X` means nobody was waiting (the opponent left), in which case the seat just taken is undone (`reset`) and the match ends as "OPPONENT LEFT" with the final score. Pressing PLAY AGAIN yourself distinguishes them the same way. A spectator cannot probe (spectators never reset the room) and is simply told the game ended if a finished game stays gone.
+- **Dice:** both players get the same dice from the shared key and round number. Pressing ROLL tells the history web service (`POST /dice/roll`), which answers `WAIT` until both players pressed and then `GO` with a shared delay, so both animations start together; after `ROLL_SYNC_TIMEOUT_MS` without the opponent, the roll plays anyway, and if the call fails it plays locally rather than stalling.
 
 ### Tabs of the same browser
 
-- **Reload:** the tab keeps its saved session (`sessionStorage`, including the seat token) and asks the server (`status`) whether the seat is still alive. Still alive (reload inside the heartbeat timeout) reconnects; already marked disconnected or left does **not** come back — the session is cleared and the player stays in the lobby.
-- **Duplicated tab:** it starts with a copy of the saved session, notices through a `BroadcastChannel` that the original is still open, and joins the same game as a second view of the same player. If either of the two is closed (or stops responding) the game ends and the opponent and the other tab are told.
+- **Reload / cache restore:** like closing the tab, it leaves the game (see above): `pagehide` resets the game and clears the saved session, and a cache-restored page reloads into the lobby — there is no restore/reconnect after a `pagehide`.
+- **Duplicated tab:** it starts with a copy of the saved session, notices through a `BroadcastChannel` that the original is still open, and joins the same game as a second view of the same player. If either of the two tabs closes or reloads, its `pagehide` ends the game for everyone right away (the other tab is told over the channel); if a tab instead stops responding without a `pagehide` (crash), the surviving tab notices its silence after `SIBLING_TIMEOUT_MS` and ends the game the same way.
 - **Cleared session:** the saved session is each tab's ticket to the game and is checked every second. If it is cleared (for example Clear storage in the browser's developer tools) the game ends for everyone.
 - The polling timer runs in a Web Worker (`utils/ticker.js`) so that hidden tabs are not slowed down by the browser.
 
@@ -106,7 +96,7 @@ For separate mode:
 │       ├── modal.css        # Modal overlay and how-to-play dialog
 │       ├── board.css        # Game board, blocks, coin animation
 │       ├── dice.css
-│       ├── history.css       # Watch-history list and round detail
+│       ├── history.css       # Watch-history page, round detail and replay modal
 │       ├── toast.css
 │       └── lobby.css
 └── js/
@@ -130,12 +120,12 @@ Settings live in `js/utils/config.js`.
 
 | Option | Description |
 | --- | --- |
-| `SERVER_PORT`, `SERVER_URL` | Port of the web service WAR for a separately served page, or a full multiplayer base override pointing at a running WAR |
-| `MULTIPLAYER_PATH` | Multiplayer servlet path used when the page is served by the web service WAR itself |
+| `SERVER_PORT`, `SERVER_URL` | Payara port, or a full multiplayer base override |
+| `MULTIPLAYER_PATH` | Multiplayer servlet path on the Payara host (default `/TicTacToeServer/tictactoeserver`, after the deployed `TicTacToeServer.war`; if the WAR is deployed under another context root such as `tictactoe`, the base is `/tictactoe/tictactoeserver` — set this, or `SERVER_URL`, to match) |
 | `HISTORY_URL`, `HISTORY_PATH` | History web service base override / path (see Game History below) |
 | `POLL_MS` | How often to check for game updates |
+| `MISS_LIMIT` | `check` answers of `false` in a row before acting: during a round the game is considered gone (the opponent removed it); after a finished round the waiting seat is probed to tell a rematch request from an exit |
 | `ROLL_SYNC_POLL_MS`, `ROLL_SYNC_TIMEOUT_MS` | Dice sync polling interval, and how long to wait for the opponent's ROLL before rolling anyway |
-| `MISS_LIMIT` | Missed `NOT_FOUND` answers in a row before a game the server no longer has is considered gone (disconnects themselves are decided by the server, see above) |
 | `REQUEST_TIMEOUT_MS` | How long a request to the server may take before it counts as failed |
 | `SIBLING_GRACE_MS`, `SIBLING_TIMEOUT_MS` | Same for another tab of the same player (a duplicated tab): closed, or silent without a close event |
 | `DICE_STEP_MS`, `DICE_SPIN_MS`, `DICE_END_MS` | Dice roll timing |
@@ -149,6 +139,6 @@ Any modern browser with ES module, CSS container query, `localStorage` and `sess
 
 ## Game History
 
-Moves are saved to the Tic Tac Toe web service (`CONFIG.HISTORY_PATH`, default `http://<page host>:8080/tictactoeserver/api/v1`; same-origin `/tictactoeserver/api/v1` when the page is served by that WAR). Only the host (or the solo player) records, so each move is saved once. One saved game is one room session: the recorder reuses its `gameid` for every round in the room and sends the round number with each move.
+Moves are saved to the Tic Tac Toe web service (`CONFIG.HISTORY_PATH`, default `http://<page host>:8080/tictactoeserver/api/v1`). Each frontend generates its own player's UUID once (crypto-random, kept in the tab's `sessionStorage` — so a reload or duplicated tab keeps the same player's ID, while another tab or window, being the other player, gets a different one). The UUID identifies the player, never the character their tile shows: there are no per-character player IDs. Each player records only their own moves, under their own UUID, so each move is saved once, by the player who made it; in a solo game the solo player also records Bowser's moves, under a UUID generated for the bot for that match. All rounds of a match are saved as **one game**: both frontends derive the same `gameid` from the shared game key and a per-tab match counter for that key (never the round), so the halves saved by the two players join into a single saved game keyed by that game key. The tab also remembers which game key each `gameid` was played under, since the web service stores only the `gameid`.
 
-**HISTORY** in the lobby lists the last 10 games from the service's summaries (players, dates, round count and score — worked out by the service, displayed as given, each date on its own line so it is never split across lines). Opening a game shows every round played in that room, with the round's result and dates and the list of its moves, each move with its own date; any round can be replayed. The web service must be running for saving/replaying to work — if it is not, moves play normally but a "MOVE NOT SAVED TO HISTORY" toast appears, and the history list says the web service is not running.
+**HISTORY** in the lobby opens the history page, which lists one entry per game this tab's player took part in (queried by that player's UUID), labelled with its game key when this tab recorded it. The page works out each game's players, round-by-round winners and dates from its saved moves — the moves carry no round number, so rounds are split back out by ordering the moves by their save timestamps and cutting a new round where a block repeats or the previous round ended. Opening a game lists its rounds (result and dates per round, wins/draws tally at the top), and any round can be replayed in a modal, one move every 2 seconds with its move number, player, symbol, block and time. BACK in the replay returns to the previous page. The web service (`/games/save`, `/games/{gameid}`, `/players/{playerid}/games` and `/dice/roll`) must be running for saving, replaying and dice sync to work — if it is not, moves play normally (the dice rolls locally) but a "MOVE NOT SAVED TO HISTORY" toast appears, and the history page says the web service is not running.
