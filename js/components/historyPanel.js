@@ -1,57 +1,85 @@
-import { CONFIG } from "../utils/config.js";
+import { gameKeyFor, localPlayerId } from "../services/recorder.js";
 import { Helpers } from "../utils/helpers.js";
 import { GameBoard } from "./gameboard.js";
 
-const MAX_GAMES = 10;
-const REPLAY_MS = 700;
+const REPLAY_MS = 2000;
 
 export class HistoryPanel {
   constructor(api) {
     this.api = api;
     this.timer = null;
     this.request = 0;
+    this.view = "list";
+    this.exitHandler = null;
     this.initializeElements();
     this.setAttributes();
     this.appendElements();
   }
 
   initializeElements() {
-    this.overlay = document.createElement("div");
-    this.card = document.createElement("div");
+    this.shell = document.createElement("main");
+    this.card = document.createElement("section");
     this.title = document.createElement("h2");
     this.body = document.createElement("div");
     this.actions = document.createElement("div");
     this.backButton = document.createElement("button");
     this.closeButton = document.createElement("button");
+
+    this.replayOverlay = document.createElement("div");
+    this.replayCard = document.createElement("div");
+    this.replayTitle = document.createElement("h2");
+    this.replayBody = document.createElement("div");
+    this.replayActions = document.createElement("div");
+    this.replayBackButton = document.createElement("button");
   }
 
   setAttributes() {
-    this.overlay.classList.add("modal");
-    this.overlay.setAttribute("role", "dialog");
-    this.overlay.setAttribute("aria-modal", "true");
-    this.card.classList.add("card", "howto");
+    this.shell.id = "history-page";
+    this.shell.classList.add("shell", "history-shell");
+    this.shell.hidden = true;
+    this.card.classList.add("card", "howto", "history-card");
     this.body.classList.add("history-body");
     this.actions.classList.add("actions");
 
     this.backButton.type = "button";
     this.backButton.classList.add("btn", "gold");
     this.backButton.textContent = "BACK";
-    this.backButton.addEventListener("click", () => this.showList());
+    this.backButton.addEventListener("click", () => this.goBack());
 
     this.closeButton.type = "button";
     this.closeButton.classList.add("btn");
     this.closeButton.textContent = "CLOSE";
-    this.closeButton.addEventListener("click", () => this.hide());
+    this.closeButton.addEventListener("click", () => this.close());
+
+    this.replayOverlay.classList.add("modal", "replay-modal");
+    this.replayOverlay.setAttribute("role", "dialog");
+    this.replayOverlay.setAttribute("aria-modal", "true");
+    this.replayCard.classList.add("card", "howto", "replay-card");
+    this.replayBody.classList.add("history-body", "replay-body");
+    this.replayActions.classList.add("actions");
+
+    this.replayBackButton.type = "button";
+    this.replayBackButton.classList.add("btn", "gold");
+    this.replayBackButton.textContent = "BACK";
+    this.replayBackButton.addEventListener("click", () => this.closeReplay());
   }
 
   appendElements() {
-    this.overlay.append(this.card);
+    this.shell.append(this.card, this.replayOverlay);
     this.card.append(this.title, this.body, this.actions);
     this.actions.append(this.backButton, this.closeButton);
+    this.replayOverlay.append(this.replayCard);
+    this.replayCard.append(this.replayTitle, this.replayBody, this.replayActions);
+    this.replayActions.append(this.replayBackButton);
   }
 
   render(target) {
-    document.getElementById(target).append(this.overlay);
+    const parent = document.getElementById(target);
+    if (parent) parent.append(this.shell);
+  }
+
+  onExit(handler) {
+    this.exitHandler = handler;
   }
 
   span(className, text) {
@@ -61,24 +89,41 @@ export class HistoryPanel {
     return el;
   }
 
-  // A date always gets a line of its own, so it is never split across lines.
   dateLine(label, date) {
     if (!date) return null;
     return this.span("history-date", label + date);
   }
 
   show() {
-    this.overlay.classList.add("show");
+    this.shell.hidden = false;
     this.showList();
+  }
+
+  setVisible(visible) {
+    if (visible) this.shell.hidden = false;
+    else if (!this.shell.hidden) this.hide();
   }
 
   hide() {
     this.reset();
-    this.overlay.classList.remove("show");
+    this.closeReplay();
+    this.shell.hidden = true;
+    this.view = "list";
+  }
+
+  close() {
+    this.hide();
+    if (this.exitHandler) this.exitHandler();
+  }
+
+  goBack() {
+    if (this.view === "game") return this.showList();
+    this.close();
   }
 
   reset() {
     clearInterval(this.timer);
+    this.timer = null;
     return ++this.request;
   }
 
@@ -90,15 +135,16 @@ export class HistoryPanel {
 
   async showList() {
     const request = this.reset();
+    this.view = "list";
     this.title.textContent = "HISTORY";
     this.backButton.hidden = true;
     this.message("LOADING...");
 
     try {
-      const summaries = await this.api.playerGames(CONFIG.PLAYER_IDS.MARIO);
+      const summaries = await this.api.playerGames(localPlayerId());
       if (request !== this.request) return;
       if (!summaries.length) return this.message("NO SAVED GAMES YET.");
-      const buttons = summaries.slice(-MAX_GAMES).reverse().map((summary) => this.gameButton(summary));
+      const buttons = summaries.reverse().map((summary) => this.gameButton(summary));
       this.body.replaceChildren(...buttons);
     } catch (error) {
       if (request === this.request) this.message("CANNOT LOAD HISTORY. IS THE WEB SERVICE RUNNING?");
@@ -129,6 +175,8 @@ export class HistoryPanel {
     if (stripe) button.classList.add(stripe);
 
     button.append(this.span("history-line", nameX + " VS " + nameO));
+    const gameKey = gameKeyFor(summary.gameid);
+    if (gameKey) button.append(this.span("history-line", "GAME KEY: " + gameKey));
     button.append(this.span("history-line", this.outcomeText(summary)));
 
     const rounds = summary.roundCount || 0;
@@ -151,6 +199,7 @@ export class HistoryPanel {
 
   async openGame(gameid, fallbackTitle) {
     const request = this.reset();
+    this.view = "game";
     this.title.textContent = fallbackTitle;
     this.backButton.hidden = false;
     this.message("LOADING...");
@@ -183,6 +232,8 @@ export class HistoryPanel {
 
     const meta = document.createElement("div");
     meta.classList.add("history-meta");
+    const gameKey = gameKeyFor(history.gameid);
+    if (gameKey) meta.append(this.span("history-line", "GAME KEY: " + gameKey));
     const started = this.dateLine("STARTED ", history.startedAt);
     if (started) meta.append(started);
     if (history.endedAt && history.endedAt !== history.startedAt) {
@@ -216,22 +267,6 @@ export class HistoryPanel {
     }
     section.append(this.span("history-line", this.roundResult(round)));
 
-    const moves = document.createElement("div");
-    moves.classList.add("history-moves");
-    (round.moves || []).forEach((move, i) => {
-      const row = document.createElement("div");
-      row.classList.add("history-move");
-      row.append(this.span("history-move-line",
-        (i + 1) + ". " + move.playerName + " (" + move.symbol + ") - BLOCK " + (move.location + 1)));
-      const date = this.dateLine("", move.datesave);
-      if (date) {
-        date.classList.add("history-move-date");
-        row.append(date);
-      }
-      moves.append(row);
-    });
-    section.append(moves);
-
     const replay = document.createElement("button");
     replay.type = "button";
     replay.classList.add("btn", "gold", "history-replay");
@@ -246,33 +281,57 @@ export class HistoryPanel {
     this.reset();
     const nameO = this.playerName(history, "O");
     const vsBot = nameO === Helpers.playerName("O", true);
-    this.title.textContent = "ROUND " + round.round;
-    this.backButton.hidden = false;
+    this.replayTitle.textContent = "ROUND " + round.round + " REPLAY";
 
     const replayBoard = new GameBoard("history");
     replayBoard.stage.classList.add("history-stage");
     replayBoard.cells.forEach((cell) => (cell.disabled = true));
     const status = document.createElement("p");
-    const date = document.createElement("p");
-    date.classList.add("history-date");
-    this.body.replaceChildren(replayBoard.stage, status, date);
+    status.classList.add("replay-status");
+    status.setAttribute("aria-live", "polite");
+    this.replayBody.replaceChildren(replayBoard.stage, status);
+    this.replayOverlay.classList.add("show");
 
     const moves = round.moves || [];
+    if (!moves.length) {
+      status.textContent = "NO MOVES IN THIS ROUND.";
+      return;
+    }
+
+    status.replaceChildren(this.span("history-line", "MOVE 0/" + moves.length));
+
     const board = Helpers.emptyBoard();
     let step = 0;
-    const next = () => {
+    this.timer = setInterval(() => {
       const move = moves[step++];
       board[move.location] = move.symbol;
       replayBoard.sync(board, vsBot);
-      status.textContent = "MOVE " + step + "/" + moves.length + ": " + move.playerName;
-      date.textContent = move.datesave || "";
+      status.replaceChildren(...this.moveLines(move, step, moves.length));
       if (step === moves.length) {
         clearInterval(this.timer);
-        status.textContent = this.roundResult(round);
+        this.timer = null;
+        status.append(this.span("history-line", this.roundResult(round)));
         if (round.winLine && round.winLine.length) replayBoard.highlightWin(round.winLine);
       }
-    };
-    this.timer = setInterval(next, REPLAY_MS);
-    if (!moves.length) status.textContent = "NO MOVES IN THIS ROUND.";
+    }, REPLAY_MS);
+  }
+
+  moveLines(move, number, total) {
+    const lines = [
+      this.span("history-line", "MOVE " + number + "/" + total),
+      this.span("history-line", move.playerName + " (" + move.symbol + ") - BLOCK " + (move.location + 1))
+    ];
+    const date = this.dateLine("", move.datesave);
+    if (date) lines.push(date);
+    return lines;
+  }
+
+  closeReplay() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    this.replayOverlay.classList.remove("show");
+    this.replayBody.replaceChildren();
   }
 }
