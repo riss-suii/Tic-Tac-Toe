@@ -422,12 +422,6 @@ export class GameSession {
     this.publish();
   }
 
-  // Press ROLL: online, tell the web service (POST /dice/roll) and keep
-  // asking until both players have pressed. The service then gives both
-  // screens the same GO delay, so the animations start together; the dice
-  // faces themselves already match (seeded by the game key and round).
-  // Against the bot, as a spectator, or if that call fails, roll locally
-  // instead of stalling the game.
   async rollDice() {
     if (this.phase !== "rolling" || this.rollPressed) return;
     this.rollPressed = true;

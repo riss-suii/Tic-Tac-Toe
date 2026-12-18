@@ -109,8 +109,6 @@ export class HistoryApi {
     if (!response.ok) throw new Error("Save failed: " + response.status);
   }
 
-  // Press ROLL for this key and round: WAIT until the other player has also
-  // pressed, then GO with the shared delay/start time for both animations.
   async rollDice(key, tile, round) {
     const response = await this.request("/dice/roll", {
       method: "POST",
