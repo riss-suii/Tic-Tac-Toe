@@ -6,7 +6,7 @@ import { GamePage } from "./pages/game-page.js";
 import { LobbyPage } from "./pages/lobby-page.js";
 import { GameAudio } from "./services/audio.js";
 import { HistoryApi } from "./services/historyApi.js";
-import { MoveRecorder } from "./services/recorder.js";
+import { MoveRecorder, localPlayerId } from "./services/recorder.js";
 import { ServerApi } from "./services/serverApi.js";
 import { GameSession } from "./services/session.js";
 import { TabLink } from "./services/tabs.js";
@@ -22,7 +22,7 @@ class App {
     this.entering = false;
     this.historyOpen = false;
     const historyApi = new HistoryApi();
-    this.session = new GameSession(new ServerApi(), new TabLink(), historyApi);
+    this.session = new GameSession(new ServerApi(), new TabLink(), historyApi, localPlayerId());
     this.lobby = new LobbyPage();
     this.history = new HistoryPanel(historyApi);
     this.recorder = new MoveRecorder(historyApi, () => this.toast.show("MOVE NOT SAVED TO HISTORY"));

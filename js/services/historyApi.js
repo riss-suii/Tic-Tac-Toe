@@ -119,6 +119,30 @@ export class HistoryApi {
     return response.json();
   }
 
+  async signals(key, round) {
+    const response = await this.request("/signals/" + encodeURIComponent(key) + "?round=" + round);
+    if (!response.ok) throw new Error("Signals failed: " + response.status);
+    return response.json();
+  }
+
+  signalRematch(key, playerid, round) {
+    return this.signal("rematch", key, playerid, round);
+  }
+
+  signalLeave(key, playerid, round) {
+    return this.signal("leave", key, playerid, round);
+  }
+
+  async signal(type, key, playerid, round) {
+    const response = await this.request("/signals/" + type + "/" + encodeURIComponent(key), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ playerid, round })
+    });
+    if (!response.ok) throw new Error("Signal failed: " + response.status);
+    return response.json();
+  }
+
   async list(path) {
     const response = await this.request(path);
     if (response.status === 404) return [];

@@ -10,9 +10,10 @@ const SESSION_MAX_AGE_MS = 30 * 60 * 1000;
 const SHARED_REASONS = ["OPPONENT_LEFT", "GAME_ENDED"];
 
 export class GameSession {
-  constructor(api, tabs = new TabLink(), diceApi = null) {
+  constructor(api, tabs = new TabLink(), historyApi = null, playerId = null) {
     this.api = api;
-    this.diceApi = diceApi;
+    this.historyApi = historyApi;
+    this.playerId = playerId;
     this.tabs = tabs;
     this.listeners = {};
     this.ticker = new Ticker(CONFIG.POLL_MS, () => this.tick());
@@ -50,6 +51,8 @@ export class GameSession {
     this.counted = false;
     this.rematchRequested = false;
     this.rematchPrompt = false;
+    this.rematchInvite = false;
+    this.signalsBusy = false;
     this.endReason = "";
     this.missCount = 0;
     this.netErrors = 0;
@@ -83,6 +86,7 @@ export class GameSession {
       round: this.round,
       rematchRequested: this.rematchRequested,
       rematchPrompt: this.rematchPrompt,
+      rematchInvite: this.rematchInvite,
       endReason: this.endReason,
       vsBot: this.vsBot,
       pending: this.locked
@@ -94,15 +98,11 @@ export class GameSession {
     this.emit("state", this.snapshot());
   }
 
-  // CREATE: check() catches a started game; a waiting game answers false,
-  // so createGame() is the rest of the duplicate check (X = free id,
-  // O = a waiting game with this id already exists)
   async host(key) {
     if (await this.api.check(key)) return { ok: false, reason: "KEY_IN_USE" };
     const created = await this.api.createGame(key);
     if (!created.ok) return { ok: false, reason: "KEY_IN_USE" };
     if (created.tile !== "X") {
-      // Duplicated id: undo the seat and leave the waiting host waiting
       await this.api.reset(key);
       await this.api.createGame(key);
       return { ok: false, reason: "KEY_IN_USE" };
@@ -111,11 +111,9 @@ export class GameSession {
     return { ok: true };
   }
 
-  // JOIN: taking the second seat (O) is what starts the game
   async join(key) {
     const created = await this.api.createGame(key);
     if (!created.ok) return { ok: false, reason: "FULL" };
-    // X means nobody was waiting: remove the empty game just made
     if (created.tile === "X") {
       await this.api.reset(key).catch(() => {});
       return { ok: false, reason: "NOT_FOUND" };
@@ -159,7 +157,6 @@ export class GameSession {
     return Boolean(this.key) && this.phase !== "lobby" && this.phase !== "ended";
   }
 
-  // This player's seat: the shared game id plus the tile it was given
   seat() {
     return this.key + "|" + this.myTile;
   }
@@ -191,6 +188,7 @@ export class GameSession {
       this.tabs.send({ type: "alive", seat: this.seat(), token: this.tab });
     }
     this.poll();
+    this.checkSignals();
   }
 
   ticketCleared() {
@@ -283,8 +281,6 @@ export class GameSession {
     this.ticker.stop();
   }
 
-  // One check of the server: check(), then board(). locked pauses polling
-  // while a move is sent, so an older board can't undo it.
   async poll() {
     if (this.busy || this.locked || this.phase === "lobby" || this.phase === "ended") return;
     this.busy = true;
@@ -312,11 +308,6 @@ export class GameSession {
     }
   }
 
-  // check() is false both while waiting and when the game is gone, so the
-  // phase decides. Mid-round, MISS_LIMIT misses mean the opponent removed it.
-  // After a round, an exit and a rematch request look the same, so nothing is
-  // decided automatically: a neutral prompt offers to join (PLAY AGAIN),
-  // which takes the waiting seat if there is one (see playAgain).
   handleNotStarted() {
     if (this.phase === "playing" || this.phase === "rolling") {
       this.missCount++;
@@ -326,15 +317,60 @@ export class GameSession {
     if (this.phase === "finished" && !this.rematchRequested) {
       this.missCount++;
       if (this.missCount < CONFIG.MISS_LIMIT) return;
-      if (this.role === "spectator") {
-        this.end("GAME_ENDED");
-      } else if (!this.rematchPrompt) {
+      if (this.role === "spectator") this.end("GAME_ENDED");
+      else if (!this.rematchPrompt) {
         this.rematchPrompt = true;
         this.publish();
       }
       return;
     }
     this.missCount = 0;
+  }
+
+  // Reads the rematch/leave signals the other player sent through the history
+  // service. It never joins a game on its own: a rematch invite is only shown,
+  // and the player chooses REMATCH or EXIT in the popup.
+  async checkSignals() {
+    if (!this.historyApi || !this.playerId || this.vsBot || this.role === "spectator") return;
+    if (!this.key || !this.round || this.signalsBusy) return;
+    const watching = this.phase === "finished" || (this.phase === "waiting" && this.rematchRequested);
+    if (!watching) return;
+
+    this.signalsBusy = true;
+    const key = this.key;
+    const round = this.round;
+    try {
+      const state = await this.historyApi.signals(key, round);
+      if (key !== this.key || round !== this.round || this.phase === "ended") return;
+      const fromOpponent = (list) => (list || []).filter((id) => id !== this.playerId);
+      if (fromOpponent(state.leave).length) {
+        this.end("OPPONENT_LEFT");
+        return;
+      }
+      if (fromOpponent(state.rematch).length && !this.rematchRequested && !this.rematchInvite) {
+        this.rematchInvite = true;
+        this.publish();
+      }
+    } catch (error) {
+    } finally {
+      this.signalsBusy = false;
+    }
+  }
+
+  async sendSignal(type) {
+    if (!this.historyApi || !this.playerId || this.vsBot || this.role === "spectator") return;
+    if (!this.key || !this.round) return;
+    try {
+      if (type === "rematch") await this.historyApi.signalRematch(this.key, this.playerId, this.round);
+      else await this.historyApi.signalLeave(this.key, this.playerId, this.round);
+    } catch (error) {
+    }
+  }
+
+  acceptRematch() {
+    if (this.phase !== "finished" || !this.rematchInvite) return { ok: false, reason: "NO_INVITE" };
+    this.rematchInvite = false;
+    return this.playAgain();
   }
 
   applyBoard(board) {
@@ -353,6 +389,8 @@ export class GameSession {
       this.counted = false;
       this.result = null;
       this.rematchRequested = false;
+      this.rematchPrompt = false;
+      this.rematchInvite = false;
 
       if (this.role === "spectator") {
         this.first = null;
@@ -393,6 +431,7 @@ export class GameSession {
     this.rollPressed = false;
     this.rollStarted = false;
     this.rematchPrompt = false;
+    this.rematchInvite = false;
     clearTimeout(this.rollTimer);
     clearTimeout(this.rollStartTimer);
     this.publish();
@@ -403,7 +442,7 @@ export class GameSession {
     this.rollPressed = true;
     this.publish();
 
-    if (this.vsBot || this.role === "spectator" || !this.diceApi || !this.myTile) return this.playRoll(0);
+    if (this.vsBot || this.role === "spectator" || !this.historyApi || !this.myTile) return this.playRoll(0);
 
     const key = this.key;
     const round = this.round;
@@ -411,7 +450,7 @@ export class GameSession {
     const deadline = Date.now() + CONFIG.ROLL_SYNC_TIMEOUT_MS;
     try {
       for (;;) {
-        const reply = await this.diceApi.rollDice(key, this.myTile, round);
+        const reply = await this.historyApi.rollDice(key, this.myTile, round);
         if (!this.stillRolling(key, round, dice)) return;
         if (reply.status === "GO") return this.playRoll(reply.delayMs || 0);
         if (Date.now() >= deadline) return this.playRoll(0);
@@ -535,14 +574,12 @@ export class GameSession {
     this.locked = true;
 
     try {
-      // If the finished game is still there, remove it and create a fresh
-      // waiting game; if the opponent already asked, take their seat O
+      await this.sendSignal("rematch");
       if (await this.api.check(this.key)) {
         await this.api.reset(this.key);
         await this.api.createGame(this.key).catch(() => {});
       } else {
         const created = await this.api.createGame(this.key);
-        // X means nobody was waiting: the opponent already left
         if (created.ok && created.tile === "X") {
           await this.api.reset(this.key).catch(() => {});
           this.end("OPPONENT_LEFT");
@@ -552,6 +589,7 @@ export class GameSession {
       this.tabs.send({ type: "rematch", seat: this.seat() });
       this.rematchRequested = true;
       this.rematchPrompt = false;
+      this.rematchInvite = false;
       this.missCount = 0;
       this.phase = "waiting";
       this.publish();
@@ -572,6 +610,7 @@ export class GameSession {
 
     try {
       if (this.isPlayer() && key && !alreadyOver) {
+        await this.sendSignal("leave");
         this.tabs.send({ type: "ended", seat: this.seat(), reason: "YOU_LEFT" });
         await this.api.reset(key);
       }
@@ -593,9 +632,6 @@ export class GameSession {
     this.publish();
   }
 
-  // The page is going away: a player removes the game from the server
-  // (spectators never wipe the room) and clears its saved session, so a
-  // reload or cache restore starts in the lobby instead of rejoining
   onPageHide() {
     if (this.role === "spectator") return;
     if (!this.isPlayer() || !this.isActive()) return;
@@ -653,7 +689,6 @@ export class GameSession {
     try {
       const duplicate = player && (await this.tabs.isTokenLive(saved.tab));
 
-      // Rejoin only if the game still exists, or if it is still waiting
       const started = await this.api.check(saved.key);
       if (!started && saved.phase !== "waiting") {
         this.clearSession();

@@ -112,6 +112,11 @@ export class GamePage {
     if (!result.ok && result.reason === "NETWORK") this.toast.show("COULDN'T START A REMATCH. TRY AGAIN.", "error");
   }
 
+  async acceptRematch() {
+    const result = await this.session.acceptRematch();
+    if (!result.ok && result.reason === "NETWORK") this.toast.show("COULDN'T START A REMATCH. TRY AGAIN.", "error");
+  }
+
   async copyKey(key) {
     try {
       await navigator.clipboard.writeText(key);
@@ -281,6 +286,21 @@ export class GamePage {
   }
 
   finishedPopup(snap) {
+    if (snap.rematchInvite) {
+      return {
+        key: "rematch-invite-" + snap.round,
+        config: {
+          title: "REMATCH?",
+          text: "THE OTHER PLAYER WANTS A REMATCH.",
+          icon: Assets.coin,
+          buttons: [
+            { label: "REMATCH", kind: "green", handler: () => this.acceptRematch() },
+            { label: "EXIT", handler: () => this.leave() }
+          ]
+        }
+      };
+    }
+
     if (this.finishedRound !== snap.round) {
       this.finishedRound = snap.round;
       this.finishedReady = false;
