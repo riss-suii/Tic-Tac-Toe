@@ -9,6 +9,7 @@ import { HistoryApi } from "./services/historyApi.js";
 import { MoveRecorder } from "./services/recorder.js";
 import { ServerApi } from "./services/serverApi.js";
 import { GameSession } from "./services/session.js";
+import { TabLink } from "./services/tabs.js";
 import { Assets } from "./utils/assets.js";
 import { Helpers } from "./utils/helpers.js";
 
@@ -19,9 +20,10 @@ class App {
     this.audio = new GameAudio();
     this.help = new HelpBlock(this.audio);
     this.entering = false;
-    this.session = new GameSession(new ServerApi());
-    this.lobby = new LobbyPage();
+    this.historyOpen = false;
     const historyApi = new HistoryApi();
+    this.session = new GameSession(new ServerApi(), new TabLink(), historyApi);
+    this.lobby = new LobbyPage();
     this.history = new HistoryPanel(historyApi);
     this.recorder = new MoveRecorder(historyApi, () => this.toast.show("MOVE NOT SAVED TO HISTORY"));
     this.game = new GamePage(this.session, this.toast, this.audio);
@@ -30,7 +32,6 @@ class App {
       KEY_IN_USE: "THAT KEY IS ALREADY IN USE. JOIN IT, OR PICK ANOTHER KEY.",
       NOT_FOUND: "NO GAME FOUND WITH THAT KEY. ASK THE HOST FOR THE KEY.",
       FULL: "THAT GAME ALREADY HAS 2 PLAYERS. TRY WATCH INSTEAD.",
-      GAME_ENDED: "THAT GAME HAS ENDED AND CAN'T BE JOINED ANYMORE. CREATE A NEW GAME OR ASK THE HOST FOR A NEW KEY.",
       NOT_RUNNING: "THAT GAME HASN'T STARTED YET. WATCH IT ONCE BOTH PLAYERS ARE IN."
     };
   }
@@ -49,7 +50,11 @@ class App {
     this.lobby.onJoin((key) => this.enter("join", key));
     this.lobby.onWatch((key) => this.enter("watch", key));
     this.lobby.onStartBot(() => this.startBot());
-    this.lobby.onHistory(() => this.history.show());
+    this.lobby.onHistory(() => this.openHistory());
+    this.history.onExit(() => {
+      this.historyOpen = false;
+      this.showPage(this.session.phase);
+    });
 
     const unlock = () => this.audio.unlock();
     ["pointerdown", "keydown"].forEach((name) => document.addEventListener(name, unlock, { once: true }));
@@ -58,9 +63,10 @@ class App {
       this.showPage(snap.phase);
       this.recorder.observe(snap);
     });
-    window.addEventListener("pagehide", () => this.session.leaveSilently());
+    window.addEventListener("pagehide", () => this.session.onPageHide());
     window.addEventListener("pageshow", (event) => {
-      if (event.persisted) this.session.resume();
+      // Cache restore: the frozen page already left its game on pagehide
+      if (event.persisted) location.reload();
     });
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) this.session.tick();
@@ -80,10 +86,22 @@ class App {
     }
   }
 
+  openHistory() {
+    this.historyOpen = true;
+    this.showPage(this.session.phase);
+    this.history.show();
+  }
+
   showPage(phase) {
-    const inLobby = phase === "lobby";
+    if (phase !== "lobby" && this.historyOpen) {
+      this.historyOpen = false;
+      this.history.hide();
+    }
+    const historyOpen = this.historyOpen;
+    const inLobby = phase === "lobby" && !historyOpen;
     this.lobby.shell.hidden = !inLobby;
-    this.game.shell.hidden = inLobby;
+    this.game.shell.hidden = phase === "lobby" || historyOpen;
+    this.history.setVisible(historyOpen);
   }
 
   startBot() {
