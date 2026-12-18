@@ -221,8 +221,6 @@ export class GamePage {
 
     if (snap.phase === "ended") {
       if (snap.endReason === "OPPONENT_LEFT") return "OPPONENT LEFT THE GAME";
-      if (snap.endReason === "OPPONENT_DISCONNECTED") return "OPPONENT DISCONNECTED";
-      if (snap.endReason === "DISCONNECTED") return "YOU WERE DISCONNECTED";
       return "GAME ENDED";
     }
     return "";
@@ -297,7 +295,6 @@ export class GamePage {
 
     const { winner, draw } = snap.result;
     const spectator = snap.role === "spectator";
-    const opponent = snap.myTile ? Helpers.playerName(Helpers.otherTile(snap.myTile), snap.vsBot) : "";
     let title, tone, icon;
 
     if (draw) {
@@ -318,9 +315,9 @@ export class GamePage {
     }
 
     let text;
-    if (spectator) text = snap.rematchInvite ? "THE PLAYERS ARE SETTING UP A REMATCH..." : "WAITING FOR THE PLAYERS...";
+    if (spectator) text = "WAITING FOR THE PLAYERS...";
     else if (snap.vsBot) text = !draw && winner !== snap.myTile ? "BOWSER BURNED YOU! TRY AGAIN?" : "PLAY AGAIN?";
-    else text = snap.rematchInvite ? opponent + " WANTS A REMATCH!" : "PLAY AGAIN WITH THE SAME OPPONENT?";
+    else text = "PLAY AGAIN WITH THE SAME OPPONENT?";
 
     const buttons = spectator
       ? [{ label: "LEAVE", handler: () => this.leave() }]
@@ -330,7 +327,7 @@ export class GamePage {
         ];
 
     return {
-      key: "finished-" + snap.round + "-" + snap.rematchInvite,
+      key: "finished-" + snap.round,
       config: { title, text, icon, tone, buttons }
     };
   }
@@ -361,8 +358,6 @@ export class GamePage {
     const reasons = {
       YOU_LEFT: ["FINAL SCORE", "YOU LEFT THE GAME."],
       OPPONENT_LEFT: ["OPPONENT LEFT", "YOUR OPPONENT LEFT, SO THE GAME HAS ENDED."],
-      OPPONENT_DISCONNECTED: ["OPPONENT DISCONNECTED", "YOUR OPPONENT DISCONNECTED, SO THE GAME HAS ENDED."],
-      DISCONNECTED: ["DISCONNECTED", "YOU WERE DISCONNECTED FROM THE GAME, SO IT HAS ENDED. YOU CAN'T REJOIN THIS GAME."],
       GAME_ENDED: ["GAME ENDED", "THE PLAYERS HAVE LEFT THIS GAME."],
       SESSION_CLEARED: ["SESSION CLEARED", "THIS GAME'S SESSION WAS CLEARED FROM THE BROWSER, SO THE GAME HAS ENDED."],
       TAB_CLOSED: ["TAB CLOSED", "ANOTHER TAB OF THIS GAME WAS CLOSED, SO THE GAME HAS ENDED."],
