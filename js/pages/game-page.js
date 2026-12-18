@@ -317,6 +317,7 @@ export class GamePage {
     let text;
     if (spectator) text = "WAITING FOR THE PLAYERS...";
     else if (snap.vsBot) text = !draw && winner !== snap.myTile ? "BOWSER BURNED YOU! TRY AGAIN?" : "PLAY AGAIN?";
+    else if (snap.rematchPrompt) text = "OPPONENT LEFT OR WANTS A REMATCH? PRESS PLAY AGAIN TO JOIN, OR EXIT.";
     else text = "PLAY AGAIN WITH THE SAME OPPONENT?";
 
     const buttons = spectator
@@ -327,7 +328,7 @@ export class GamePage {
         ];
 
     return {
-      key: "finished-" + snap.round,
+      key: "finished-" + snap.round + "-" + snap.rematchPrompt,
       config: { title, text, icon, tone, buttons }
     };
   }

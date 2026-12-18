@@ -49,7 +49,7 @@ export class GameSession {
     this.round = 0;
     this.counted = false;
     this.rematchRequested = false;
-    this.rematchProbing = false;
+    this.rematchPrompt = false;
     this.endReason = "";
     this.missCount = 0;
     this.netErrors = 0;
@@ -82,6 +82,7 @@ export class GameSession {
       scores: { ...this.scores },
       round: this.round,
       rematchRequested: this.rematchRequested,
+      rematchPrompt: this.rematchPrompt,
       endReason: this.endReason,
       vsBot: this.vsBot,
       pending: this.locked
@@ -313,8 +314,9 @@ export class GameSession {
 
   // check() is false both while waiting and when the game is gone, so the
   // phase decides. Mid-round, MISS_LIMIT misses mean the opponent removed it.
-  // After a round, an exit and a rematch request look the same, so the
-  // waiting seat is probed instead (see probeRematch).
+  // After a round, an exit and a rematch request look the same, so nothing is
+  // decided automatically: a neutral prompt offers to join (PLAY AGAIN),
+  // which takes the waiting seat if there is one (see playAgain).
   handleNotStarted() {
     if (this.phase === "playing" || this.phase === "rolling") {
       this.missCount++;
@@ -324,41 +326,15 @@ export class GameSession {
     if (this.phase === "finished" && !this.rematchRequested) {
       this.missCount++;
       if (this.missCount < CONFIG.MISS_LIMIT) return;
-      // Spectators never wipe the room, so they cannot probe
-      if (this.role === "spectator") this.end("GAME_ENDED");
-      else this.probeRematch();
+      if (this.role === "spectator") {
+        this.end("GAME_ENDED");
+      } else if (!this.rematchPrompt) {
+        this.rematchPrompt = true;
+        this.publish();
+      }
       return;
     }
     this.missCount = 0;
-  }
-
-  // Tell a rematch request from an exit after a finished round: O means a
-  // waiting rematch game was there to join, X means nobody was waiting.
-  // The MISS_LIMIT polls first cover the requester's reset->createGame gap.
-  async probeRematch() {
-    if (this.rematchProbing || this.locked) return;
-    this.rematchProbing = true;
-    this.locked = true;
-    const key = this.key;
-    try {
-      const created = await this.api.createGame(key);
-      if (key !== this.key) return;
-      if (created.ok && created.tile === "X") {
-        await this.api.reset(key).catch(() => {});
-        if (key !== this.key) return;
-        this.end("OPPONENT_LEFT");
-        return;
-      }
-      this.tabs.send({ type: "rematch", seat: this.seat() });
-      this.rematchRequested = true;
-      this.phase = "waiting";
-      this.publish();
-    } catch (error) {
-      // A failed probe is retried on a later poll
-    } finally {
-      this.rematchProbing = false;
-      this.locked = false;
-    }
   }
 
   applyBoard(board) {
@@ -416,7 +392,7 @@ export class GameSession {
     this.phase = "rolling";
     this.rollPressed = false;
     this.rollStarted = false;
-    this.rematchProbing = false;
+    this.rematchPrompt = false;
     clearTimeout(this.rollTimer);
     clearTimeout(this.rollStartTimer);
     this.publish();
@@ -575,6 +551,7 @@ export class GameSession {
       }
       this.tabs.send({ type: "rematch", seat: this.seat() });
       this.rematchRequested = true;
+      this.rematchPrompt = false;
       this.missCount = 0;
       this.phase = "waiting";
       this.publish();
