@@ -1,9 +1,7 @@
 import { CONFIG } from "../utils/config.js";
 import { Helpers } from "../utils/helpers.js";
 
-// Moves carry no round number, so rounds are split back out: order by save
-// timestamp (both players save concurrently), then cut where a block
-// repeats or the previous round already ended (a line or a full board).
+
 function toHistory(gameid, moves) {
   const ordered = [...moves].sort((a, b) => String(a.datesave).localeCompare(String(b.datesave)));
   const nameOf = (symbol) => ordered.find((move) => move.symbol === symbol)?.playerName;
@@ -109,6 +107,8 @@ export class HistoryApi {
     if (!response.ok) throw new Error("Save failed: " + response.status);
   }
 
+  // Press ROLL for this key and round: WAIT until the other player has also
+  // pressed, then GO with the shared delay/start time for both animations.
   async rollDice(key, tile, round) {
     const response = await this.request("/dice/roll", {
       method: "POST",
