@@ -124,7 +124,7 @@ Settings live in `js/utils/config.js`.
 | `MULTIPLAYER_PATH` | Multiplayer servlet path on the Payara host (default `/TicTacToeServer/tictactoeserver`, after the deployed `TicTacToeServer.war`; if the WAR is deployed under another context root such as `tictactoe`, the base is `/tictactoe/tictactoeserver` — set this, or `SERVER_URL`, to match) |
 | `HISTORY_URL`, `HISTORY_PATH` | History web service base override / path (see Game History below) |
 | `POLL_MS` | How often to check for game updates |
-| `MISS_LIMIT` | `check` answers of `false` in a row before acting: during a round the game is considered gone (the opponent removed it); after a finished round the waiting seat is probed to tell a rematch request from an exit |
+| `MISS_LIMIT` | `check` answers of `false` in a row before acting: during a round the game is considered gone (the opponent removed it); after a finished round the player is offered to join the waiting seat, which tells a rematch request from an exit |
 | `ROLL_SYNC_POLL_MS`, `ROLL_SYNC_TIMEOUT_MS` | Dice sync polling interval, and how long to wait for the opponent's ROLL before rolling anyway |
 | `REQUEST_TIMEOUT_MS` | How long a request to the server may take before it counts as failed |
 | `SIBLING_GRACE_MS`, `SIBLING_TIMEOUT_MS` | Same for another tab of the same player (a duplicated tab): closed, or silent without a close event |
